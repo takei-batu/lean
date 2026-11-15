@@ -76,10 +76,10 @@ inductive Derivation [HasSigma M] : List (MFormula M) → {m : M} → Formula m 
   Derivation (⟨m, A⟩ :: Γ) B →
   Derivation Γ (Imp A B)
 /- Shift -/
-| Down_L {h : m ≤ l} {A : Formula l} {C : Formula k} [ext : Extract ⟨m, Down h A⟩ Γ Γ'] :
+| Down_L {A : Formula l} {C : Formula k} [ext : Extract ⟨m, Down h A⟩ Γ Γ'] :
   Derivation (⟨l, A⟩ :: Γ') C →
   Derivation Γ C
-| Down_R {h : m ≤ l} {A : Formula l} :
+| Down_R {A : Formula l} :
   (side : Γ ≥ₘ l) →
   Derivation Γ A →
   Derivation Γ (Down h A)
@@ -142,7 +142,7 @@ lemma iff_one (m : M) [HasSigma M] : 1 ∈ μ m ↔ True := by simp?
 
 lemma mu_one {m : M} [HasSigma M] : 1 ∈ μ m := by simp?
 
-lemma iff_two (h : n ≥ 2) (m : M) [HasSigma M] : n ∈ μ m ↔ 𝒞 ∈ σ m := by
+lemma iff_two {n : Nat} (h : n ≥ 2) (m : M) [HasSigma M] : n ∈ μ m ↔ 𝒞 ∈ σ m := by
   have h0 : n ≠ 0 := by omega
   have h1 : n ≠ 1 := by omega
   simp? [h, h0, h1]
@@ -207,6 +207,19 @@ def Identity {m k : M} [HasSigma M] {A : Formula k} {Γ : List (MFormula M)}
     have := Weakening (A := B) hx this
     exact Exchange this
 
+/-- Admissible for General Weakening -/
+def Weakening' [HasSigma M] {m : M} {C : Formula m} (h : ∀ x ∈ Γ₁, 𝒲 ∈ σ x.1) :
+  Derivation Γ C → Derivation (Γ₁ ++ Γ) C := by
+  match Γ₁ with
+  | [] => simp only [nil_append]; exact id
+  | x :: xs =>
+    intro 𝒟
+    rw[cons_append]
+    have h' : ∀ x ∈ xs, 𝒲 ∈ σ x.fst := by grind
+    have hx : 𝒲 ∈ σ x.fst := by grind
+    have := Weakening' h' 𝒟
+    exact Weakening hx this
+
 /-- Contraction by n times -/
 def Contraction_n [HasSigma M] {m : M} {A : Formula m} {C : Formula k}
     (n : Nat) (h : 𝒞 ∈ σ m)
@@ -223,9 +236,7 @@ def Contraction' [HasSigma M] {m : M} {C : Formula m} (h : ∀ x ∈ Γ₁, 𝒞
   Derivation ((Γ₁ ++ Γ₁) ++ Γ₂) C → Derivation (Γ₁ ++ Γ₂) C := by
   -- intro 𝒟
   match Γ₁ with
-  | [] =>
-    simp only [nil_append]
-    exact id
+  | [] => simp only [nil_append]; exact id
   | x :: xs =>
     intro 𝓓
     have hx : 𝒞 ∈ σ x.fst := by grind
@@ -233,7 +244,6 @@ def Contraction' [HasSigma M] {m : M} {C : Formula m} (h : ∀ x ∈ Γ₁, 𝒞
     have ext : Extract x (xs ++ x :: (xs ++ Γ₂)) (xs ++ (xs ++ Γ₂)) := inferInstance
     simp only [←cons_append, ←append_assoc] at ext
     have perm : PermList (x :: xs ++ x :: xs ++ Γ₂) (x :: x :: xs ++ xs ++ Γ₂) := inferInstance
-      -- ExtractList.cons (ext := Extract.head) (extractList_of_extract ext)
     have 𝓓₁ : Derivation (x :: x :: xs ++ xs ++ Γ₂) C := Exchange 𝓓
     have 𝓓₂ := Contraction hx 𝓓₁
     have perm : PermList (x :: (xs ++ xs ++ Γ₂)) (xs ++ xs ++ x :: Γ₂) := inferInstance
