@@ -1,150 +1,274 @@
-import MathProject.ProofTheory.Adjoint.Extract
-import MathProject.ProofTheory.Adjoint.formula
+import MathProject.ProofTheory.Adjoint.Context
 
-/-! -/
+/-!
+# Context Permutation (`Perm` / `~ᶜ`) and Automated Solver (`autoPerm`)
 
-open List Extract ExtractList
+Defines permutation equivalence directly on `Context` (without `toList`),
+derives common structural rearrangement lemmas, and provides `AutoPerm` / `autoPerm`
+for automatic synthesis on both concrete contexts and abstract variable patterns.
+-/
 
-/-- Permutation -/
-abbrev PermList {α : Type} (L₁ L₂ : List α) : Type := ExtractList L₁ L₂ []
+namespace Context
 
-namespace PermList
+/-- Structural permutation equivalence on `Context`. -/
+inductive Perm {α : Type} : Context α → Context α → Type where
+  | refl (Γ : Context α) : Perm Γ Γ
+  | symm {Γ₁ Γ₂ : Context α} : Perm Γ₁ Γ₂ → Perm Γ₂ Γ₁
+  | trans {Γ₁ Γ₂ Γ₃ : Context α} : Perm Γ₁ Γ₂ → Perm Γ₂ Γ₃ → Perm Γ₁ Γ₃
+  | empty_join {Γ : Context α} : Perm (.join .empty Γ) Γ
+  | join_empty {Γ : Context α} : Perm (.join Γ .empty) Γ
+  | join_comm {Γ₁ Γ₂ : Context α} : Perm (.join Γ₁ Γ₂) (.join Γ₂ Γ₁)
+  | join_assoc {Γ₁ Γ₂ Γ₃ : Context α} :
+      Perm (.join (.join Γ₁ Γ₂) Γ₃) (.join Γ₁ (.join Γ₂ Γ₃))
+  | cons_join {x : α} {Γ : Context α} :
+      Perm (.cons x Γ) (.join (.cons x .empty) Γ)
+  | cons_cong {x : α} {Γ₁ Γ₂ : Context α} :
+      Perm Γ₁ Γ₂ → Perm (.cons x Γ₁) (.cons x Γ₂)
+  | join_cong {L₁ L₂ R₁ R₂ : Context α} :
+      Perm L₁ L₂ → Perm R₁ R₂ → Perm (.join L₁ R₁) (.join L₂ R₂)
 
-@[instance_reducible, refl]
-def refl {α : Type} : (L : List α) → PermList L L := fun _ => extractList_refl
+infix:50 " ~ᶜ " => Context.Perm
 
-@[instance_reducible]
-def trans {α : Type} {L₁ L₂ L₃ : List α} :
-  (PermList L₁ L₂) → (PermList L₂ L₃) → PermList L₁ L₃ := fun h₁ h₂ => extractList_trans h₁ h₂
+namespace Perm
 
-@[instance_reducible, symm]
-def symm {α : Type} {L₁ L₂ : List α} :
-  (PermList L₁ L₂) → PermList L₂ L₁ := fun h => extractList_symm h
+/-- Swap the first two elements: `x ::ᶜ y ::ᶜ Γ ~ᶜ y ::ᶜ x ::ᶜ Γ`. -/
+def cons_swap {α : Type} (x y : α) (Γ : Context α) :
+    (x ::ᶜ y ::ᶜ Γ) ~ᶜ (y ::ᶜ x ::ᶜ Γ) :=
+  (Perm.cons_join).trans <|
+  (Perm.join_cong (Perm.refl ctx[x]) Perm.cons_join).trans <|
+  (Perm.symm Perm.join_assoc).trans <|
+  (Perm.join_cong Perm.join_comm (Perm.refl Γ)).trans <|
+  (Perm.join_assoc).trans <|
+  (Perm.join_cong (Perm.refl ctx[y]) (Perm.symm Perm.cons_join)).trans <|
+  (Perm.symm Perm.cons_join)
 
-end PermList
+/-- Move head `x` into the right branch of `Δ ++ᶜ Γ`. -/
+def cons_move_right {α : Type} (x : α) (Δ Γ : Context α) :
+    (x ::ᶜ (Δ ++ᶜ Γ)) ~ᶜ (Δ ++ᶜ (x ::ᶜ Γ)) :=
+  (Perm.cons_join).trans <|
+  (Perm.symm Perm.join_assoc).trans <|
+  (Perm.join_cong Perm.join_comm (Perm.refl Γ)).trans <|
+  (Perm.join_assoc).trans <|
+  (Perm.join_cong (Perm.refl Δ) (Perm.symm Perm.cons_join))
 
-instance {α : Type} : Trans (PermList (α := α)) (PermList (α := α)) (PermList (α := α)) where
-  trans := PermList.trans
+/-- Pull head `x` out of the left branch `(x ::ᶜ Γ₁) ++ᶜ Γ₂`. -/
+def cons_move_left {α : Type} (x : α) (Γ₁ Γ₂ : Context α) :
+    ((x ::ᶜ Γ₁) ++ᶜ Γ₂) ~ᶜ (x ::ᶜ (Γ₁ ++ᶜ Γ₂)) :=
+  (Perm.join_cong Perm.cons_join (Perm.refl Γ₂)).trans <|
+  (Perm.join_assoc).trans <|
+  (Perm.symm Perm.cons_join)
 
-/-- 反射律のインスタンス -/
-instance instPermListRefl {α : Type} {L : List α} : PermList L L := PermList.refl _
+/-- Collapse an `IsEmpty` context to `.empty`. -/
+def ofIsEmpty {α : Type} : {Γ : Context α} → IsEmpty Γ → Γ ~ᶜ .empty
+  | _, .empty => Perm.refl .empty
+  | _, .join hL hR =>
+    (Perm.join_cong (ofIsEmpty hL) (ofIsEmpty hR)).trans Perm.empty_join
 
-/-- 先頭2要素の入れ替え (隣接スワップ) を O(1) で即座に解決するインスタンス -/
-instance instPermListSwap {α : Type} {x y : α} {xs : List α} :
-  PermList (y :: x :: xs) (x :: y :: xs) :=
-  .cons (ext := .there .head) (.cons (ext := .head) extractList_refl)
+/-- Convert a single `Extract` witness into a head-normalized permutation. -/
+def ofExtract {α : Type} : {x : α} → {Γ Γ' : Context α} →
+    Extract x Γ Γ' → Γ ~ᶜ (x ::ᶜ Γ')
+  | x, _, Γ, .head => Perm.refl (x ::ᶜ Γ)
+  | x, _, _, .tail (y := y) ext =>
+    (Perm.cons_cong (ofExtract ext)).trans (Perm.cons_swap y x _)
+  | x, _, _, .left (Γ₂ := Γ₂) ext =>
+    (Perm.join_cong (ofExtract ext) (Perm.refl Γ₂)).trans (Perm.cons_move_left x _ Γ₂)
+  | x, _, _, .right (Γ₁ := Γ₁) ext =>
+    (Perm.join_cong (Perm.refl Γ₁) (ofExtract ext)).trans (Perm.symm (Perm.cons_move_right x Γ₁ _))
 
-/-- 置換の両辺の後ろに同じ共通リスト L'' を追加する置換 (右アペンド合同性) -/
-instance instPermListAppendRight {α : Type} {L L' L'' : List α} [perm : PermList L L'] :
-  PermList (L ++ L'') (L' ++ L'') := by
-  have : ExtractList L (L' ++ L'') L'' := extractList_append_right_rem perm L''
-  have : ExtractList L'' L'' [] := extractList_refl
-  exact instExtractListAppend
+/-- Swap the outer two prefixes: `A ++ᶜ (B ++ᶜ C) ~ᶜ B ++ᶜ (A ++ᶜ C)`. -/
+def join_swap_left {α : Type} (A B C : Context α) :
+    (A ++ᶜ (B ++ᶜ C)) ~ᶜ (B ++ᶜ (A ++ᶜ C)) :=
+  (Perm.symm Perm.join_assoc).trans <|
+  (Perm.join_cong Perm.join_comm (Perm.refl C)).trans <|
+  Perm.join_assoc
 
-/-- 置換の両辺の前に同じ共通リスト L を追加する置換 (左アペンド合同性) -/
-instance instPermListAppendLeft {α : Type} {L L' L'' : List α} [perm : PermList L L'] :
-  PermList (L'' ++ L) (L'' ++ L') := by
-  have : ExtractList L (L'' ++ L') L'' := extractList_append_left_rem perm L''
-  have : ExtractList L'' L'' [] := extractList_refl
-  exact instExtractListAppend
+/-- Swap the inner two contexts: `(A ++ᶜ B) ++ᶜ (C ++ᶜ D) ~ᶜ (A ++ᶜ C) ++ᶜ (B ++ᶜ D)`. -/
+def join_swap_mid {α : Type} (A B C D : Context α) :
+    ((A ++ᶜ B) ++ᶜ (C ++ᶜ D)) ~ᶜ ((A ++ᶜ C) ++ᶜ (B ++ᶜ D)) :=
+  Perm.join_assoc.trans <|
+  (Perm.join_cong (Perm.refl A) (join_swap_left B C D)).trans <|
+  (Perm.symm Perm.join_assoc)
 
-/-- リストの途中にある要素 x を先頭に引っ張り出す置換 -/
-instance instPermListAppendCons {α : Type} {x : α} {xs L : List α} :
-  PermList (xs ++ x :: L) (x :: xs ++ L) := by
-  have ext : Extract x (xs ++ x :: L) (xs ++ L) := instExtractAppendRight (ext := Extract.head)
-  exact extractList_of_extract ext
+end Perm
 
-/-- 自動化①: コンテキストに (L₁ ++ [x]) があれば、自動的に (x :: L₁) として解決する -/
-instance instPermListConsFromAppendSingleton {α : Type} {x : α} {L₁ Γ : List α}
-  [perm : PermList (L₁ ++ [x]) Γ] : PermList (x :: L₁) Γ := by
-  have ext : Extract x (L₁ ++ [x]) (L₁ ++ []) := instExtractAppendRight (ext := Extract.head)
-  have h : PermList (x :: L₁) (L₁ ++ [x]) := by
-    rw [List.append_nil] at ext
-    exact ExtractList.cons (ext := ext) extractList_refl
-  exact extractList_trans h perm
+-- =============================================================================
+-- Automated Permutation Solver (`ExtractCtx` + `AutoPerm`)
+-- =============================================================================
 
-/-- コンテキストに PermList ([x] ++ Δ) Γ があれば、自動的に PermList (x :: Δ) Γ として解決する -/
-instance instPermListConsFromSingletonAppend {α : Type} {x : α} {L L' : List α}
-  [perm : PermList ([x] ++ L) L'] : PermList (x :: L) L' := perm
+/-- Extract all elements of `Δ` sequentially from `Γ`, leaving `Γ'`. -/
+class inductive ExtractCtx {α : Type} :
+    Context α → Context α → outParam (Context α) → Type where
+  | empty {Γ : Context α} : ExtractCtx .empty Γ Γ
+  | cons {x : α} {Δ Γ Γ' Γ'' : Context α}
+      (ext : Extract x Γ Γ') (rest : ExtractCtx Δ Γ' Γ'') :
+      ExtractCtx (x ::ᶜ Δ) Γ Γ''
+  | join {Δ₁ Δ₂ Γ Γ' Γ'' : Context α}
+      (e₁ : ExtractCtx Δ₁ Γ Γ') (e₂ : ExtractCtx Δ₂ Γ' Γ'') :
+      ExtractCtx (Δ₁ ++ᶜ Δ₂) Γ Γ''
 
--- /-- 自動化②: コンテキストに (L₁ ++ []) があれば、自動的に L₁ として解決する -/
--- instance instPermListFromAppendNil {α : Type} {L₁ Γ : List α}
---   [perm : PermList (L₁ ++ []) Γ] : PermList L₁ Γ := by
---   have h : PermList L₁ (L₁ ++ []) := by
---     rw [List.append_nil]
---     exact extractList_refl
---   exact extractList_trans h perm
+instance instExtractCtxEmpty {α : Type} {Γ : Context α} :
+    ExtractCtx .empty Γ Γ := ExtractCtx.empty
 
-instance instPermListSwapAssoc {α : Type} {A B C : List α} :
-  PermList (A ++ (B ++ C)) (B ++ (A ++ C)) := by
-  simp only [←append_assoc]
-  exact inferInstance
+instance instExtractCtxCons {α : Type} {x : α} {Δ Γ Γ' Γ'' : Context α}
+    [ext : Extract x Γ Γ'] [rest : ExtractCtx Δ Γ' Γ''] :
+    ExtractCtx (x ::ᶜ Δ) Γ Γ'' := ExtractCtx.cons ext rest
 
-instance instPermListSwapAssoc' {α : Type} {A B C D : List α} :
-  PermList (A ++ B ++ (C ++ D)) (A ++ C ++ (B ++ D)) := by
-  simp only [append_assoc]
-  have : PermList (B ++ (C ++ D)) (C ++ (B ++ D)) := inferInstance
-  have : PermList (A ++ (B ++ (C ++ D))) (A ++ (C ++ (B ++ D))) := inferInstance
-  exact this
+instance instExtractCtxJoin {α : Type} {Δ₁ Δ₂ Γ Γ' Γ'' : Context α}
+    [e₁ : ExtractCtx Δ₁ Γ Γ'] [e₂ : ExtractCtx Δ₂ Γ' Γ''] :
+    ExtractCtx (Δ₁ ++ᶜ Δ₂) Γ Γ'' := ExtractCtx.join e₁ e₂
 
-instance instPermListSwapAssoc'' {α : Type} {A B C D : List α} :
-  PermList (A ++ B ++ (C ++ D)) (B ++ C ++ (A ++ D)) := by
-  -- have : PermList (A ++ ((B ++ C) ++ D)) ((B ++ C) ++ (A ++ D)) := inferInstance
-  -- have eq : A ++ B ++ (C ++ D) = A ++ ((B ++ C) ++ D) := by simp only [append_assoc]
-  -- exact eq ▸ this
-  have perm₁ : PermList (A ++ B ++ (C ++ D)) (B ++ A ++ (C ++ D)) := inferInstance
-  have perm₂ : PermList (B ++ A ++ (C ++ D)) (B ++ C ++ (A ++ D)) := inferInstance
-  exact perm₁.trans perm₂
+/-- Build a `Perm` witness from `ExtractCtx`. -/
+def ExtractCtx.toPerm {α : Type} : {Δ Γ Γ' : Context α} →
+    ExtractCtx Δ Γ Γ' → Γ ~ᶜ (Δ ++ᶜ Γ')
+  | _, _, _, .empty => Perm.symm Perm.empty_join
+  | _, _, _, .cons (x := x) ext rest =>
+    (Perm.ofExtract ext).trans <|
+    (Perm.cons_cong (ExtractCtx.toPerm rest)).trans <|
+    (Perm.symm (Perm.cons_move_left x _ _))
+  | _, _, _, .join e₁ e₂ =>
+    (ExtractCtx.toPerm e₁).trans <|
+    (Perm.join_cong (Perm.refl _) (ExtractCtx.toPerm e₂)).trans <|
+    (Perm.symm Perm.join_assoc)
 
-example : PermList [1, 2, 3, 4] [1, 2, 3, 4] := inferInstance
-example : PermList [1, 2, 3, 4] [2, 1, 3, 4] := inferInstance
-example : PermList [1, 2, 3, 4] [3, 4, 1, 2] := inferInstance
-example : PermList (1 :: 2 :: [3, 4]) (2 :: 1 :: [3, 4]) := inferInstance
-example : PermList [1, 2, 3, 4] (1 :: [2, 3, 4]) := inferInstance
-example : PermList [1, 2, 3, 4] ([1, 2] ++ [3, 4]) := inferInstance
-example : PermList [1, 2, 3, 4] ([1] ++ [2, 3, 4]) := inferInstance
-example : PermList ([1, 2] ++ [3, 4]) [1, 2, 3, 4]  := inferInstance
-example : PermList ([3, 4] ++ [1, 2]) [1, 2, 3, 4]  := inferInstance
-example : PermList ([1] ++ [2, 3, 4]) [1, 2, 3, 4]  := inferInstance
-example : PermList ([1, 2, 3] ++ [4]) ([1] ++ [2, 3, 4]) := inferInstance
+/-- Typeclass wrapper for terminating `Perm` synthesis. -/
+class AutoPerm {α : Type} (Γ₁ Γ₂ : Context α) : Type where
+  perm : Γ₁ ~ᶜ Γ₂
 
-/-- 1個抜き出すと、要素は「抜かれた要素」か「残りの要素」のどちらかになる -/
-theorem mem_iff_eq_or_mem_of_extract {α : Type} {x y : α} {Γ Γ' : List α}
-    (h : Extract y Γ Γ') : x ∈ Γ ↔ x = y ∨ x ∈ Γ' := by
-  induction h with
-  | head =>
-    simp only [List.mem_cons]
-  | there _ ih =>
-    simp only [List.mem_cons, ih]
-    grind?
+-- 1) Reflexivity (highest priority)
+instance (priority := 10000) instAutoPermRefl {α : Type} {Γ : Context α} :
+    AutoPerm Γ Γ where
+  perm := Perm.refl Γ
 
-/-- リストを抜き出すと、元の要素は「抜かれたリスト」か「残りのリスト」の和集合になる -/
-theorem mem_iff_mem_or_mem_of_extractList {α : Type} {x : α} {Γ₁ Γ Γ₂ : List α}
-    (h : ExtractList Γ₁ Γ Γ₂) : x ∈ Γ ↔ x ∈ Γ₁ ∨ x ∈ Γ₂ := by
-  induction h with
-  | nil =>
-    simp only [List.not_mem_nil, false_or]
-  | cons h_tail ih =>
-    rename_i ext
-    rw [mem_iff_eq_or_mem_of_extract ext, ih, List.mem_cons]
-    grind?
+-- 2) Non-recursive variable-pattern rules (no `AutoPerm` subgoals, cannot loop)
+instance (priority := 5000) instAutoPermEmptyJoin {α : Type} {Γ : Context α} :
+    AutoPerm (.empty ++ᶜ Γ) Γ where
+  perm := Perm.empty_join
 
-/-- PermList は要素の所属関係（∈）を完全に保存する -/
-theorem mem_of_permList {α : Type} {x : α} {Γ₁ Γ₂ : List α} [h : PermList Γ₁ Γ₂] :
-    x ∈ Γ₁ ↔ x ∈ Γ₂ := by
-  have := mem_iff_mem_or_mem_of_extractList (x := x) h
-  simp only [List.not_mem_nil, or_false] at this
-  exact this.symm
+instance (priority := 5000) instAutoPermEmptyJoinRev {α : Type} {Γ : Context α} :
+    AutoPerm Γ (.empty ++ᶜ Γ) where
+  perm := Perm.symm Perm.empty_join
 
-/-- 任意の述語 P に対する全称量化（∀ x ∈ Γ, P x）も PermList で保存される -/
-theorem all_of_permList {α : Type} {P : α → Prop} {Γ₁ Γ₂ : List α} [PermList Γ₁ Γ₂] :
-    (∀ x ∈ Γ₁, P x) ↔ (∀ x ∈ Γ₂, P x) := by
-  constructor
-  · intro h x hx
-    exact h x (mem_of_permList.mpr hx)
-  · intro h x hx
-    exact h x (mem_of_permList.mp hx)
+instance (priority := 5000) instAutoPermJoinEmpty {α : Type} {Γ : Context α} :
+    AutoPerm (Γ ++ᶜ .empty) Γ where
+  perm := Perm.join_empty
 
-lemma DoI_of_permList
- {M : Type} [Preorder M] {k : M} {Γ₁ Γ₂ : List (MFormula M)} [perm : PermList Γ₁ Γ₂] :
-  Γ₁ ≥ₘ k ↔ Γ₂ ≥ₘ k := all_of_permList
+instance (priority := 5000) instAutoPermJoinEmptyRev {α : Type} {Γ : Context α} :
+    AutoPerm Γ (Γ ++ᶜ .empty) where
+  perm := Perm.symm Perm.join_empty
+
+instance (priority := 5000) instAutoPermJoinComm {α : Type} {Γ₁ Γ₂ : Context α} :
+    AutoPerm (Γ₁ ++ᶜ Γ₂) (Γ₂ ++ᶜ Γ₁) where
+  perm := Perm.join_comm
+
+instance (priority := 5000) instAutoPermJoinAssoc {α : Type} {Γ₁ Γ₂ Γ₃ : Context α} :
+    AutoPerm ((Γ₁ ++ᶜ Γ₂) ++ᶜ Γ₃) (Γ₁ ++ᶜ (Γ₂ ++ᶜ Γ₃)) where
+  perm := Perm.join_assoc
+
+instance (priority := 5000) instAutoPermJoinAssocRev {α : Type} {Γ₁ Γ₂ Γ₃ : Context α} :
+    AutoPerm (Γ₁ ++ᶜ (Γ₂ ++ᶜ Γ₃)) ((Γ₁ ++ᶜ Γ₂) ++ᶜ Γ₃) where
+  perm := Perm.symm Perm.join_assoc
+
+instance (priority := 5000) instAutoPermConsJoin {α : Type} {x : α} {Γ : Context α} :
+    AutoPerm (x ::ᶜ Γ) (ctx[x] ++ᶜ Γ) where
+  perm := Perm.cons_join
+
+instance (priority := 5000) instAutoPermConsJoinRev {α : Type} {x : α} {Γ : Context α} :
+    AutoPerm (ctx[x] ++ᶜ Γ) (x ::ᶜ Γ) where
+  perm := Perm.symm Perm.cons_join
+
+instance (priority := 5000) instAutoPermConsSwap {α : Type} {x y : α} {Γ : Context α} :
+    AutoPerm (x ::ᶜ y ::ᶜ Γ) (y ::ᶜ x ::ᶜ Γ) where
+  perm := Perm.cons_swap x y Γ
+
+instance (priority := 5000) instAutoPermConsMoveRight {α : Type} {x : α} {Δ Γ : Context α} :
+    AutoPerm (x ::ᶜ (Δ ++ᶜ Γ)) (Δ ++ᶜ (x ::ᶜ Γ)) where
+  perm := Perm.cons_move_right x Δ Γ
+
+instance (priority := 5000) instAutoPermConsMoveRightRev {α : Type} {x : α} {Δ Γ : Context α} :
+    AutoPerm (Δ ++ᶜ (x ::ᶜ Γ)) (x ::ᶜ (Δ ++ᶜ Γ)) where
+  perm := Perm.symm (Perm.cons_move_right x Δ Γ)
+
+instance (priority := 5000) instAutoPermConsMoveLeft {α : Type} {x : α} {Γ₁ Γ₂ : Context α} :
+    AutoPerm ((x ::ᶜ Γ₁) ++ᶜ Γ₂) (x ::ᶜ (Γ₁ ++ᶜ Γ₂)) where
+  perm := Perm.cons_move_left x Γ₁ Γ₂
+
+instance (priority := 5000) instAutoPermConsMoveLeftRev {α : Type} {x : α} {Γ₁ Γ₂ : Context α} :
+    AutoPerm (x ::ᶜ (Γ₁ ++ᶜ Γ₂)) ((x ::ᶜ Γ₁) ++ᶜ Γ₂) where
+  perm := Perm.symm (Perm.cons_move_left x Γ₁ Γ₂)
+
+instance (priority := 5000) instAutoPermJoinSwapLeft {α : Type} {A B C : Context α} :
+    AutoPerm (A ++ᶜ (B ++ᶜ C)) (B ++ᶜ (A ++ᶜ C)) where
+  perm := Perm.join_swap_left A B C
+
+instance (priority := 5000) instAutoPermJoinSwapMid {α : Type} {A B C D : Context α} :
+    AutoPerm ((A ++ᶜ B) ++ᶜ (C ++ᶜ D)) ((A ++ᶜ C) ++ᶜ (B ++ᶜ D)) where
+  perm := Perm.join_swap_mid A B C D
+
+-- 3) Structural congruence (strictly shrinks both arguments)
+instance instAutoPermConsCong {α : Type} {x : α} {Γ₁ Γ₂ : Context α}
+    [h : AutoPerm Γ₁ Γ₂] :
+    AutoPerm (x ::ᶜ Γ₁) (x ::ᶜ Γ₂) where
+  perm := Perm.cons_cong h.perm
+
+instance instAutoPermJoinCong {α : Type} {L₁ L₂ R₁ R₂ : Context α}
+    [hL : AutoPerm L₁ L₂] [hR : AutoPerm R₁ R₂] :
+    AutoPerm (L₁ ++ᶜ R₁) (L₂ ++ᶜ R₂) where
+  perm := Perm.join_cong hL.perm hR.perm
+
+-- 4) Concrete extraction fallback (`ExtractCtx` + `IsEmpty`)
+instance (priority := low) instAutoPermExtract {α : Type} {Γ₁ Γ₂ rem : Context α}
+    [ex : ExtractCtx Γ₁ Γ₂ rem] [hEmpty : IsEmpty rem] :
+    AutoPerm Γ₁ Γ₂ where
+  perm :=
+    let p₁ : Γ₂ ~ᶜ (Γ₁ ++ᶜ rem) := ExtractCtx.toPerm ex
+    let p₂ : (Γ₁ ++ᶜ rem) ~ᶜ Γ₁ :=
+      (Perm.join_cong (Perm.refl Γ₁) (Perm.ofIsEmpty hEmpty)).trans Perm.join_empty
+    Perm.symm (p₁.trans p₂)
+
+/-- Automatically synthesize a `Perm` (`~ᶜ`) proof. -/
+def autoPerm {α : Type} {Γ₁ Γ₂ : Context α} [ap : AutoPerm Γ₁ Γ₂] : Γ₁ ~ᶜ Γ₂ :=
+  ap.perm
+
+end Context
+
+-- =============================================================================
+-- Examples & Smoke Tests
+-- =============================================================================
+
+section Test
+
+open Context
+
+private abbrev pA : Context Nat := cons_n 1 9 ctx[9, 7]
+
+-- Explicit `Perm` constructors & combinators
+#check (Perm.join_comm : (ctx[1, 2] ++ᶜ ctx[3, 4]) ~ᶜ (ctx[3, 4] ++ᶜ ctx[1, 2]))
+#check (Perm.cons_swap 1 2 ctx[3] : ctx[1, 2, 3] ~ᶜ ctx[2, 1, 3])
+#check (Perm.cons_move_right 9 ctx[1, 2] ctx[3] :
+  (9 ::ᶜ (ctx[1, 2] ++ᶜ ctx[3])) ~ᶜ (ctx[1, 2] ++ᶜ (9 ::ᶜ ctx[3])))
+
+private def permEx : ctx[1, 2, 3] ~ᶜ ctx[3, 2, 1] :=
+  (Perm.cons_swap 1 2 ctx[3]).trans <|
+  (Perm.cons_cong (Perm.cons_swap 1 3 ctx[])).trans <|
+  (Perm.cons_swap 2 3 ctx[1])
+
+#check permEx
+
+-- `autoPerm` on concrete contexts
+#check (autoPerm : ctx[1, 2, 3] ~ᶜ ctx[3, 2, 1])
+#check (autoPerm : (ctx[1, 2] ++ᶜ ctx[3]) ~ᶜ ctx[3, 1, 2])
+#check (autoPerm : (9 ::ᶜ (ctx[1, 2] ++ᶜ ctx[3])) ~ᶜ (ctx[1, 2] ++ᶜ (9 ::ᶜ ctx[3])))
+#check (autoPerm : pA ~ᶜ ctx[9, 9, 7])
+#check (autoPerm : ctx[9, 9, 7] ~ᶜ pA)
+
+-- `autoPerm` on abstract variable patterns
+example {α : Type} (x : α) (Δ Γ : Context α) :
+    (x ::ᶜ (Δ ++ᶜ Γ)) ~ᶜ (Δ ++ᶜ (x ::ᶜ Γ)) := autoPerm
+example {α : Type} (Δ Γ : Context α) :
+    (Δ ++ᶜ Γ) ~ᶜ (Γ ++ᶜ Δ) := autoPerm
+example {α : Type} (x : α) (A Δ Γ : Context α) :
+    (A ++ᶜ (x ::ᶜ (Δ ++ᶜ Γ))) ~ᶜ (A ++ᶜ (Δ ++ᶜ (x ::ᶜ Γ))) := autoPerm
+example {α : Type} (A B C D : Context α) :
+    ((A ++ᶜ B) ++ᶜ (C ++ᶜ D)) ~ᶜ ((A ++ᶜ C) ++ᶜ (B ++ᶜ D)) := autoPerm
+
+end Test

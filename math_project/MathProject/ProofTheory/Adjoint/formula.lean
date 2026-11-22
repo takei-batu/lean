@@ -1,5 +1,5 @@
 import Mathlib.Order.Defs.PartialOrder
-import MathProject.ProofTheory.Adjoint.mode
+import MathProject.ProofTheory.Adjoint.Mode
 
 /-!
 # Adjoint Logic Formulas
@@ -146,12 +146,12 @@ def toString {m : M} [ToString M] : Formula m → String
 instance {m : M} [ToString M] : ToString (Formula m) where
   toString := Formula.toString
 
-/- encapsulation of mode -/
-def hideMode {m : M} (A : Formula m) : Σ m : M, Formula m := ⟨m, A⟩
+-- /- encapsulation of mode -/
+-- def hideMode {m : M} (A : Formula m) : Σ m : M, Formula m := ⟨m, A⟩
 
-theorem mode_eq {m : M} (A : Formula m) : (hideMode A).1 = getMode A := by
-  rw[hideMode]
-  sorry
+-- theorem mode_eq {m : M} (A : Formula m) : (hideMode A).1 = getMode A := by
+--   rw[hideMode]
+--   sorry
 
 /- declaration of independence -/
 abbrev DoI (Γ : List (MFormula M)) (k : M) : Prop := ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k
@@ -214,6 +214,45 @@ theorem With_eq {m : M} {A B : Formula m} {C D : Formula m} :
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
+inductive SubFormula {M : Type} [Preorder M] : MFormula M → MFormula M → Prop where
+| imp_left     {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Imp A B⟩
+| imp_right    {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Imp A B⟩
+| tensor_left  {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Tensor A B⟩
+| tensor_right {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Tensor A B⟩
+| plus_left    {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Plus A B⟩
+| plus_right   {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Plus A B⟩
+| with_left    {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .With A B⟩
+| with_right   {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .With A B⟩
+| up   {k m : M} (h : k ≤ m) (A : Formula k) : SubFormula ⟨k, A⟩ ⟨m, .Up h A⟩
+| down {m l : M} (h : m ≤ l) (A : Formula l) : SubFormula ⟨l, A⟩ ⟨m, .Down h A⟩
+
+infix:50 "≺ᶠ" => SubFormula
+
+/-- Every formula is accessible under `SubFormula`. -/
+theorem acc_subFormula {m : M} (φ : Formula m) :
+  Acc (SubFormula (M := M)) ⟨m, φ⟩ := by
+  induction φ with
+  | Atom _ | One | Zero | Top =>
+    refine ⟨_, fun _ h => by cases h⟩
+  | Imp _ _ ihA ihB | Tensor _ _ ihA ihB | Plus _ _ ihA ihB | With _ _ ihA ihB =>
+    refine ⟨_, fun _ h => ?_⟩
+    cases h
+    · exact ihA
+    · exact ihB
+  | Up _ _ ih | Down _ _ ih =>
+    refine ⟨_, fun _ h => ?_⟩
+    cases h
+    exact ih
+
+/-- `SubFormula` is well-founded on `MFormula M`. -/
+theorem wf_subFormula : WellFounded (SubFormula (M := M)) :=
+  ⟨fun ⟨_, φ⟩ => acc_subFormula φ⟩
+
+/-- Register `SubFormula` as the `WellFoundedRelation` for `MFormula M` (`termination_by`). -/
+instance instWFSubFormula : WellFoundedRelation (MFormula M) where
+  rel := SubFormula
+  wf := wf_subFormula
+
 end Formula
 
 /- test -/
@@ -236,5 +275,16 @@ private def A : Formula U := .Plus_n [(.Atom "p"), (.Atom "q"), (.Atom "r")]
 
 private def B : Formula U := .With_n [(.Atom "p"), (.Atom "q"), (.Atom "r")]
 #eval B
+
+private def testCount {m : LNLMode} (φ : Formula m) : Nat :=
+  match φ with
+  | .Atom _ | .One | .Zero | .Top => 1
+  | .Imp A B | .Tensor A B | .Plus A B | .With A B => testCount A + testCount B + 1
+  | .Up _ A | .Down _ A => testCount A + 1
+termination_by (⟨m, φ⟩ : MFormula LNLMode)
+decreasing_by
+  all_goals constructor
+
+#eval testCount ψ
 
 end Test

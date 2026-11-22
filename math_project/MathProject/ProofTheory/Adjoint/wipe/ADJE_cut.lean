@@ -264,7 +264,9 @@ def Multicut [perm : PermList (Γ₁ ++ Γ₂) Γ] [HasSigma M]
   | n+1, Down_R side' 𝒟₁, Down_L (ext := .head) (A := α) ℰ₁ =>
     sorry
   -- # contradiction cases
-  | n+1, _, Plus_L (ext := .head) (A := α) (B := β) ℰ₁ ℰ₂ => sorry
+  | n+1, _, Plus_L (ext := .head) (A := α) (B := β) ℰ₁ ℰ₂ =>
+    rcases 𝒟
+    sorry
   | n+1, _, Zero_L (ext := _) => sorry
   | n+1, _, With_L_1 (ext := .head) (A := α) (B := β) ℰ₁ => sorry
   | n+1, _, With_L_2 (ext := .head) (A := α) (B := β) ℰ₁ => sorry

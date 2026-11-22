@@ -72,11 +72,13 @@ def Multicut [perm : PermList (Γ₁ ++ Γ₂) Γ] [HasSigma M]
     sorry
   | n+1, _, With_R (A := α) (B := β) ℰ₁ ℰ₂ =>
     sorry
-  | n+1, _, Imp_L (ext := .there ext) (perm := perm') (A := α) (B := β) side' ℰ₁ ℰ₂ =>
-    simp only [cons_n] at ctx
-    injection ctx with head_eq tail_eq
-    subst head_eq
-    sorry
+  | n+1, _,
+    Imp_L (m := l) (Γ₁ := Φ₁) (Γ₂ := Φ₂) (ext := .there ext) (perm := perm') (A := α) (B := β) side' ℰ₁ ℰ₂ =>
+    subst_vars
+    rcases extract_there_cons_n_split ctx ext with _ | ⟨ext_tail⟩
+    · exact Multicut (_ + 2) side₁ side₂ h 𝒟 (Imp_L (ext := .head) (perm := perm') side' ℰ₁ ℰ₂)
+    · have ⟨i, j, eq', Φ₁', Φ₂', perm'', perm₁, perm₂⟩ := perm_cons_n_split ⟨m, φ⟩ (n + 1) perm'
+      sorry
   | n+1, _, Imp_R (A := α) (B := β) ℰ₁ =>
     sorry
   | n+1, _, Up_L (ext := .there ext) (A := α) side' ℰ₁ =>
