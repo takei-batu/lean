@@ -38,10 +38,15 @@ def count {α : Type} : Context α → Nat
   | .cons _ Γ => count Γ + 1
   | .join Γ₁ Γ₂ => count Γ₁ + count Γ₂
 
-/-- Convert a `List` to a `Context` (utility only). -/
+/-- Convert a `List` to a `Context`. -/
+@[reducible, simp]
 def ofList {α : Type} : List α → Context α
   | [] => .empty
   | x :: xs => .cons x (ofList xs)
+
+/-- Coerce a `List α` to `Context α` via `ofList`. -/
+instance {α : Type} : Coe (List α) (Context α) where
+  coe := ofList
 
 /-- Flatten a `Context` to a `List` (utility only). -/
 def toList {α : Type} : Context α → List α
@@ -225,5 +230,16 @@ private abbrev cB : Context Nat := cons_n 2 9 ctx[7]
 #check (inferInstance : Extract 9 cA _)
 #check (inferInstance : Extract 7 cA _)
 #check (inferInstance : IsOne 9 ctx[9])
+
+-- Coercion `List α → Context α` tests
+#check ([1, 2, 3] : Context Nat)
+#eval ([1, 2, 3] : Context Nat)
+#eval ([1, 2, 3] : Context Nat) == ctx[1, 2, 3]
+#check (([1, 2] : Context Nat) ++ᶜ [3, 4])
+#eval (([1, 2] : Context Nat) ++ᶜ [3, 4])
+
+example : IsEmpty (([] : List Nat) : Context Nat) := inferInstance
+example : IsOne 9 ([9] : Context Nat) := inferInstance
+example : Extract 7 ([9, 7] : Context Nat) ctx[9] := inferInstance
 
 end Test
