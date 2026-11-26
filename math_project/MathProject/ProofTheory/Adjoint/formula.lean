@@ -6,39 +6,46 @@ import MathProject.ProofTheory.Adjoint.Mode
 -/
 
 /- Formula for ADJ -/
-variable {M : Type} [Preorder M] in
+variable {M : Type} [Preorder M] [HasOperator M] in
 inductive Formula : M → Type where
-  | Atom : String → Formula m
-  | Imp : Formula m → Formula m → Formula m
-  | Tensor : Formula m → Formula m → Formula m
-  | One : Formula m
-  | Plus : Formula m → Formula m → Formula m
-  | Zero : Formula m
-  | With  : Formula m → Formula m → Formula m
-  | Top : Formula m
-  | Up {k : M} : k ≤ m → Formula k → Formula m
-  | Down {l : M} : m ≤ l → Formula l → Formula m
+  | Atom   {m : M} [atom : Allow (𝒪 m).atom]     : String → Formula m
+  | Imp    {m : M} [imp : Allow (𝒪 m).imp]       : Formula m → Formula m → Formula m
+  | Tensor {m : M} [tensor : Allow (𝒪 m).tensor] : Formula m → Formula m → Formula m
+  | One    {m : M} [one : Allow (𝒪 m).one]       : Formula m
+  | Plus   {m : M} [plus : Allow (𝒪 m).plus]     : Formula m → Formula m → Formula m
+  | Zero   {m : M} [zero : Allow (𝒪 m).zero]     : Formula m
+  | With   {m : M} [with_ : Allow (𝒪 m).with_]   : Formula m → Formula m → Formula m
+  | Top    {m : M} [top : Allow (𝒪 m).top]       : Formula m
+  | Up     {k m : M} [up : Allow (𝒪 m).up]       : k ≤ m → Formula k → Formula m
+  | Down   {l m : M} [down : Allow (𝒪 m).down]   : m ≤ l → Formula l → Formula m
 
 /- tuple Formula and Mode -/
-abbrev MFormula (M : Type) [Preorder M] := Σ m : M, Formula m
+abbrev MFormula (M : Type) [Preorder M] [HasOperator M] := Σ m : M, Formula m
 
 open List
 open Formula
 namespace Formula
 
-variable {M : Type} [Preorder M]
+variable {M : Type} [Preorder M] [HasOperator M]
 
 def getMode {m : M} : Formula m → M
   | Up (k := k) _ _ => k
   | Down (l := l) _ _ => l
   | _ => m
 
+private def decPair {P Q R : Prop} (dP : Decidable P) (dQ : Decidable Q)
+    (intro : P → Q → R) (elim : R → P ∧ Q) : Decidable R :=
+  match dP, dQ with
+  | isTrue p, isTrue q => isTrue (intro p q)
+  | isFalse np, _ => isFalse (fun r => np (elim r).1)
+  | _, isFalse nq => isFalse (fun r => nq (elim r).2)
+
 /- Decidable Formula m -/
 def decEq {m : M} [DecidableEq M] : (φ ψ : Formula m) → Decidable (φ = ψ) := by
   intro φ ψ
   cases φ <;> cases ψ
   -- Atom
-  case Atom.Atom p q =>
+  case Atom.Atom p _ q _ =>
     if h : p = q then
       exact isTrue (by rw [h])
     else
@@ -48,57 +55,39 @@ def decEq {m : M} [DecidableEq M] : (φ ψ : Formula m) → Decidable (φ = ψ) 
   case Zero.Zero => exact isTrue rfl
   case Top.Top => exact isTrue rfl
   -- binary
-  case Imp.Imp A B C D =>
-    match decEq A C, decEq B D with
-    | isTrue h1, isTrue h2 => exact isTrue (by rw [h1, h2])
-    | isFalse h1, _ => exact isFalse (fun eq => by cases eq; exact h1 rfl)
-    | _, isFalse h2 => exact isFalse (fun eq => by cases eq; exact h2 rfl)
-  case Tensor.Tensor A B C D =>
-    match decEq A C, decEq B D with
-    | isTrue h1, isTrue h2 => exact isTrue (by rw [h1, h2])
-    | isFalse h1, _ => exact isFalse (fun eq => by cases eq; exact h1 rfl)
-    | _, isFalse h2 => exact isFalse (fun eq => by cases eq; exact h2 rfl)
-  case Plus.Plus A B C D =>
-    match decEq A C, decEq B D with
-    | isTrue h1, isTrue h2 => exact isTrue (by rw [h1, h2])
-    | isFalse h1, _ => exact isFalse (fun eq => by cases eq; exact h1 rfl)
-    | _, isFalse h2 => exact isFalse (fun eq => by cases eq; exact h2 rfl)
-  case With.With A B C D =>
-    match decEq A C, decEq B D with
-    | isTrue h1, isTrue h2 => exact isTrue (by rw [h1, h2])
-    | isFalse h1, _ => exact isFalse (fun eq => by cases eq; exact h1 rfl)
-    | _, isFalse h2 => exact isFalse (fun eq => by cases eq; exact h2 rfl)
-  --Up, Down
-  case Up.Up k₁ A a k₂ B b =>
+  case Imp.Imp _ A B _ C D =>
+    exact decPair (decEq A C) (decEq B D)
+      (fun h1 h2 => by rw [h1, h2])
+      (fun eq => by cases eq; exact ⟨rfl, rfl⟩)
+  case Tensor.Tensor _ A B _ C D =>
+    exact decPair (decEq A C) (decEq B D)
+      (fun h1 h2 => by rw [h1, h2])
+      (fun eq => by cases eq; exact ⟨rfl, rfl⟩)
+  case Plus.Plus _ A B _ C D =>
+    exact decPair (decEq A C) (decEq B D)
+      (fun h1 h2 => by rw [h1, h2])
+      (fun eq => by cases eq; exact ⟨rfl, rfl⟩)
+  case With.With _ A B _ C D =>
+    exact decPair (decEq A C) (decEq B D)
+      (fun h1 h2 => by rw [h1, h2])
+      (fun eq => by cases eq; exact ⟨rfl, rfl⟩)
+  -- Up, Down
+  case Up.Up k₁ A _ _ k₂ B _ _ =>
     if h : k₁ = k₂ then
       subst h
-      have : a = b := by rfl
       match decEq A B with
-      | isTrue eq => exact isTrue (by rw [this, eq])
-      | isFalse eq => exact isFalse (fun eq => by cases eq; exact eq rfl)
+      | isTrue eq => exact isTrue (by rw [eq])
+      | isFalse eq => exact isFalse (fun eq' => by cases eq'; exact eq rfl)
     else
-      exact isFalse (by
-        intro eq
-        have hk : k₁ = k₂ := by
-          have h_eq := congrArg Formula.getMode eq
-          exact h_eq
-        exact h hk
-      )
-  case Down.Down l₁ A a l₂ B b =>
+      exact isFalse (fun eq => h (congrArg Formula.getMode eq))
+  case Down.Down l₁ A _ _ l₂ B _ _ =>
     if h : l₁ = l₂ then
       subst h
-      have : a = b := by rfl
       match decEq A B with
-      | isTrue eq => exact isTrue (by rw [this, eq])
-      | isFalse eq => exact isFalse (fun eq => by cases eq; exact eq rfl)
+      | isTrue eq => exact isTrue (by rw [eq])
+      | isFalse eq => exact isFalse (fun eq' => by cases eq'; exact eq rfl)
     else
-      exact isFalse (by
-        intro eq
-        have hl : l₁ = l₂ := by
-          have h_eq := congrArg Formula.getMode eq
-          exact h_eq
-        exact h hl
-      )
+      exact isFalse (fun eq => h (congrArg Formula.getMode eq))
   all_goals
     exact isFalse (fun h => by cases h)
 instance {m : M} [DecidableEq M] : DecidableEq (Formula m) := decEq
@@ -118,31 +107,33 @@ def size {m : M} : Formula m → Nat
   | Down _ _ => 1
 
 /- general Plus -/
-def Plus_n {m : M} (ℱ : List (Formula m)) : Formula m :=
+def Plus_n {m : M} [zero : Allow (𝒪 m).zero] [plus : Allow (𝒪 m).plus] (ℱ : List (Formula m)) :
+  Formula m :=
   match ℱ with
-  | [] => .Zero
+  | [] => .Zero (zero := zero)
   | A :: [] => A
-  | A :: rest => .Plus A (Plus_n rest)
+  | A :: rest => .Plus A (Plus_n (zero := zero) rest)
 
 /- general With -/
-def With_n {m : M} (ℱ : List (Formula m)) : Formula m :=
+def With_n {m : M} [top : Allow (𝒪 m).top] [with_ : Allow (𝒪 m).with_] (ℱ : List (Formula m)) :
+  Formula m :=
   match ℱ with
-  | [] => .Top
+  | [] => .Top (top := top)
   | A :: [] => A
-  | A :: rest => .With A (With_n rest)
+  | A :: rest => .With A (With_n (top := top) rest)
 
 /- ToString Formula m -/
 def toString {m : M} [ToString M] : Formula m → String
-  | .Atom p => s!"{p}({m})"
-  | .Imp A B => s!"({toString A} ⊸({m}) {toString B})"
-  | .Tensor A B => s!"({toString A} ⊗({m}) {toString B})"
-  | .One => s!"1({m})"
-  | .Plus A B => s!"({toString A} ⊕({m}) {toString B})"
-  | .Zero => s!"0({m})"
-  | .With A B => s!"({toString A} & {toString B})"
-  | .Top => s!"⊤({m})"
-  | .Up (k := k) _ A => s!"(↑({k},{m}){toString A})"
-  | .Down (l := l) _ A => s!"(↓({l},{m}){toString A})"
+  | @Atom _ _ _ _ _ p => s!"{p}({m})"
+  | @Imp _ _ _ _ _ A B => s!"({toString A} ⊸({m}) {toString B})"
+  | @Tensor _ _ _ _ _ A B => s!"({toString A} ⊗({m}) {toString B})"
+  | @One _ _ _ _ _ => s!"1({m})"
+  | @Plus _ _ _ _ _ A B => s!"({toString A} ⊕({m}) {toString B})"
+  | @Zero _ _ _ _ _ => s!"0({m})"
+  | @With _ _ _ _ _ A B => s!"({toString A} & {toString B})"
+  | @Top _ _ _ _ _ => s!"⊤({m})"
+  | @Up _ _ _ k _ _ _ A => s!"(↑({k},{m}){toString A})"
+  | @Down _ _ _ l _ _ _ A => s!"(↓({l},{m}){toString A})"
 instance {m : M} [ToString M] : ToString (Formula m) where
   toString := Formula.toString
 
@@ -178,7 +169,7 @@ theorem DoI.append {m : M} {Γ Γ' : List (MFormula M)} :
     · exact h' x (by assumption)
 
 
-theorem Imp_eq {m : M} {A B : Formula m} {C D : Formula m} :
+theorem Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} :
   A.Imp B = C.Imp D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -187,7 +178,7 @@ theorem Imp_eq {m : M} {A B : Formula m} {C D : Formula m} :
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem Tensor_eq {m : M} {A B : Formula m} {C D : Formula m} :
+theorem Tensor_eq {m : M} [Allow (𝒪 m).tensor] {A B : Formula m} {C D : Formula m} :
   A.Tensor B = C.Tensor D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -196,7 +187,7 @@ theorem Tensor_eq {m : M} {A B : Formula m} {C D : Formula m} :
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem Plus_eq {m : M} {A B : Formula m} {C D : Formula m} :
+theorem Plus_eq {m : M} [Allow (𝒪 m).plus] {A B : Formula m} {C D : Formula m} :
   A.Plus B = C.Plus D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -205,7 +196,7 @@ theorem Plus_eq {m : M} {A B : Formula m} {C D : Formula m} :
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem With_eq {m : M} {A B : Formula m} {C D : Formula m} :
+theorem With_eq {m : M} [Allow (𝒪 m).with_] {A B : Formula m} {C D : Formula m} :
   A.With B = C.With D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -214,35 +205,24 @@ theorem With_eq {m : M} {A B : Formula m} {C D : Formula m} :
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-inductive SubFormula {M : Type} [Preorder M] : MFormula M → MFormula M → Prop where
-| imp_left     {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Imp A B⟩
-| imp_right    {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Imp A B⟩
-| tensor_left  {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Tensor A B⟩
-| tensor_right {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Tensor A B⟩
-| plus_left    {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Plus A B⟩
-| plus_right   {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Plus A B⟩
-| with_left    {m : M} (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .With A B⟩
-| with_right   {m : M} (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .With A B⟩
-| up   {k m : M} (h : k ≤ m) (A : Formula k) : SubFormula ⟨k, A⟩ ⟨m, .Up h A⟩
-| down {m l : M} (h : m ≤ l) (A : Formula l) : SubFormula ⟨l, A⟩ ⟨m, .Down h A⟩
+inductive SubFormula {M : Type} [Preorder M] [HasOperator M] : MFormula M → MFormula M → Prop where
+| imp_left     {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Imp A B⟩
+| imp_right    {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Imp A B⟩
+| tensor_left  {m : M} [Allow (𝒪 m).tensor] (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Tensor A B⟩
+| tensor_right {m : M} [Allow (𝒪 m).tensor] (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Tensor A B⟩
+| plus_left    {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Plus A B⟩
+| plus_right   {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Plus A B⟩
+| with_left    {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .With A B⟩
+| with_right   {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .With A B⟩
+| up   {k m : M} [Allow (𝒪 m).up]   (h : k ≤ m) (A : Formula k) : SubFormula ⟨k, A⟩ ⟨m, .Up h A⟩
+| down {m l : M} [Allow (𝒪 m).down] (h : m ≤ l) (A : Formula l) : SubFormula ⟨l, A⟩ ⟨m, .Down h A⟩
 
 infix:50 "≺ᶠ" => SubFormula
 
 /-- Every formula is accessible under `SubFormula`. -/
 theorem acc_subFormula {m : M} (φ : Formula m) :
   Acc (SubFormula (M := M)) ⟨m, φ⟩ := by
-  induction φ with
-  | Atom _ | One | Zero | Top =>
-    refine ⟨_, fun _ h => by cases h⟩
-  | Imp _ _ ihA ihB | Tensor _ _ ihA ihB | Plus _ _ ihA ihB | With _ _ ihA ihB =>
-    refine ⟨_, fun _ h => ?_⟩
-    cases h
-    · exact ihA
-    · exact ihB
-  | Up _ _ ih | Down _ _ ih =>
-    refine ⟨_, fun _ h => ?_⟩
-    cases h
-    exact ih
+  induction φ <;> refine ⟨_, fun _ h => ?_⟩ <;> cases h <;> assumption
 
 /-- `SubFormula` is well-founded on `MFormula M`. -/
 theorem wf_subFormula : WellFounded (SubFormula (M := M)) :=
@@ -260,31 +240,32 @@ section Test
 
 open LNLMode
 
-private def φ : Formula U := .Up L_le_U (.Atom "p")
-private def ψ : Formula L := .Down L_le_U φ
-private def ψ' : Formula L := .Down L_le_U (.Up L_le_U (.Atom "p"))
+private def pL : Formula L := .Atom "p"
+private def qL : Formula L := .Atom "q"
+private def rL : Formula L := .Atom "r"
+private def impL : Formula L := pL.Imp qL
 
-#eval φ
-#eval ψ
-#eval ψ'
-#eval ψ = ψ'
-#eval ψ == ψ'
+#eval pL
+#eval impL
+#eval pL.Imp qL = qL.Imp pL
 
-private def A : Formula U := .Plus_n [(.Atom "p"), (.Atom "q"), (.Atom "r")]
+private def A : Formula L := .Plus_n [pL, qL, rL]
 #eval A
 
-private def B : Formula U := .With_n [(.Atom "p"), (.Atom "q"), (.Atom "r")]
+private def B : Formula L := .With_n [pL, qL, rL]
 #eval B
 
 private def testCount {m : LNLMode} (φ : Formula m) : Nat :=
   match φ with
-  | .Atom _ | .One | .Zero | .Top => 1
-  | .Imp A B | .Tensor A B | .Plus A B | .With A B => testCount A + testCount B + 1
-  | .Up _ A | .Down _ A => testCount A + 1
+  | .Atom (atom := _) _ | .One (one := _) | .Zero (zero := _) | .Top (top := _) => 1
+  | .Imp (imp := _) A B | .Tensor (tensor := _) A B
+  | .Plus (plus := _) A B | .With (with_ := _) A B => testCount A + testCount B + 1
+  | .Up (up := _) _ A | .Down (down := _) _ A => testCount A + 1
 termination_by (⟨m, φ⟩ : MFormula LNLMode)
 decreasing_by
   all_goals constructor
 
-#eval testCount ψ
+#eval testCount impL
+#eval testCount A
 
 end Test

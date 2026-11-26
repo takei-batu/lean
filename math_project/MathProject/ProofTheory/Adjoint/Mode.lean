@@ -20,6 +20,28 @@ class HasSigma (M : Type) [Preorder M] where
   sigma : M →o Finset StLabel
 abbrev σ {M : Type} [Preorder M] [HasSigma M] : M →o Finset StLabel := HasSigma.sigma
 
+structure OpSet where
+  atom : Bool := false
+  imp : Bool := false
+  tensor : Bool := false
+  one : Bool := false
+  plus : Bool := false
+  zero : Bool := false
+  with_ : Bool := false
+  top : Bool := false
+  up : Bool := false
+  down : Bool := false
+deriving DecidableEq, Repr
+
+class HasOperator (M : Type) [Preorder M] where
+  operator : M → OpSet
+abbrev 𝒪 {M : Type} [Preorder M] [HasOperator M] : M → OpSet := HasOperator.operator
+
+class Allow (b : outParam Bool) : Prop where
+  ok : b = true
+
+instance : Allow true := ⟨rfl⟩
+
 /- LNL Mode
   - `L`: Linear mode
   - `U`: Unrestricted / Non-linear mode
@@ -55,8 +77,8 @@ theorem L_le_U : LNLMode.L ≤ LNLMode.U := by trivial
 instance : HasSigma LNLMode where
   sigma := {
     toFun
-      | .L => ∅
-      | .U => {𝒲, 𝒞}
+    | .L => ∅
+    | .U => {𝒲, 𝒞}
     monotone' := by
       intro a b h
       cases a <;> cases b
@@ -66,10 +88,26 @@ instance : HasSigma LNLMode where
       · exact Finset.Subset.refl {𝒲, 𝒞}
   }
 
+instance : HasOperator LNLMode where
+  operator := fun m =>
+  match m with
+  | .L => {
+      atom := true,
+      imp := true,
+      tensor := true,
+      one := true,
+      plus := true,
+      zero := true,
+      with_ := true,
+      top := true,
+      up := true,
+    }
+  | .U => { down := true }
+
 instance : ToString LNLMode where
   toString
-    | .L => "L"
-    | .U => "U"
+  | .L => "L"
+  | .U => "U"
 
 end LNLMode
 
@@ -93,5 +131,36 @@ example : σ L ⊆ σ U := σ.monotone LNLMode.L_le_U
 example {M : Type} [Preorder M] [HasSigma M] {m k : M} (h : m ≤ k) :
   σ m ⊆ σ k :=
   σ.monotone h
+
+#check 𝒪 L
+#check 𝒪 U
+
+#eval (𝒪 L).imp
+#eval (𝒪 L).down
+#eval (𝒪 U).down
+#eval (𝒪 U).imp
+
+example : (𝒪 L).imp = true := rfl
+example : (𝒪 L).down = false := rfl
+example : (𝒪 U).down = true := rfl
+example : (𝒪 U).imp = false := rfl
+
+example : Allow (𝒪 L).imp := inferInstance
+example : Allow (𝒪 U).down := inferInstance
+
+example : True := by
+  fail_if_success exact (inferInstance : Allow (𝒪 U).imp)
+  trivial
+
+private def testAllow {M : Type} [Preorder M] [HasOperator M] (m : M) [Allow (𝒪 m).imp] : Bool :=
+  (𝒪 m).imp
+
+#eval testAllow L
+
+example {M : Type} [Preorder M] [HasOperator M] (m : M) [Allow (𝒪 m).imp] : Allow (𝒪 m).imp :=
+  inferInstance
+
+example {M : Type} [Preorder M] [HasOperator M] (m : M) [Allow (𝒪 m).imp] : (𝒪 m).imp = true :=
+  Allow.ok
 
 end Test
