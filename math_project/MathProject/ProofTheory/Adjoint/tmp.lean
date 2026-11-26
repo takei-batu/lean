@@ -14,7 +14,8 @@ open Formula Context
 variable {M : Type} [Preorder M]
 
 /-- Sequent derivation for ADJE over `Context`. -/
-inductive Derivation [HasSigma M] [HasOperator M] : Context (MFormula M) → {m : M} → Formula m → Type where
+inductive Derivation [HasSigma M] [HasOperator M] :
+Context (MFormula M) → {m : M} → Formula m → Type where
 | Identity {m : M} {A : Formula m} {Γ : Context (MFormula M)}
     [h : IsOne ⟨m, A⟩ Γ] :
     Derivation Γ A
