@@ -79,7 +79,7 @@ def allEq_rep {α : Type} (n : Nat) (x : α) : AllEq x (rep n x) :=
 
 /-- `Γ ≥ᶜ k`: every formula in `Γ` has mode `≥ k`. -/
 @[simp]
-def DoI {M : Type} [Preorder M] (Γ : Context (MFormula M)) (k : M) : Prop :=
+def DoI {M : Type} [Preorder M] [HasOperator M] (Γ : Context (MFormula M)) (k : M) : Prop :=
   match Γ with
   | .empty => True
   | .cons x Γ' => x.1 ≥ k ∧ DoI Γ' k
