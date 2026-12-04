@@ -100,9 +100,9 @@ instance : HasOperator LNLMode where
       zero := true,
       with_ := true,
       top := true,
-      up := true,
+      down := true,
     }
-  | .U => { down := true }
+  | .U => { up := true }
 
 instance : ToString LNLMode where
   toString
@@ -141,12 +141,12 @@ example {M : Type} [Preorder M] [HasSigma M] {m k : M} (h : m ≤ k) :
 #eval (𝒪 U).imp
 
 example : (𝒪 L).imp = true := rfl
-example : (𝒪 L).down = false := rfl
-example : (𝒪 U).down = true := rfl
+example : (𝒪 L).up = false := rfl
+example : (𝒪 U).up = true := rfl
 example : (𝒪 U).imp = false := rfl
 
 example : Allow (𝒪 L).imp := inferInstance
-example : Allow (𝒪 U).down := inferInstance
+example : Allow (𝒪 U).up := inferInstance
 
 example : True := by
   fail_if_success exact (inferInstance : Allow (𝒪 U).imp)

@@ -92,19 +92,19 @@ def decEq {m : M} [DecidableEq M] : (φ ψ : Formula m) → Decidable (φ = ψ) 
     exact isFalse (fun h => by cases h)
 instance {m : M} [DecidableEq M] : DecidableEq (Formula m) := decEq
 
-/- size of Formula (i.e. the number of connectives) -/
-@[simp]
-def size {m : M} : Formula m → Nat
-  | Atom _ => 0
-  | One => 0
-  | Zero => 0
-  | Top => 0
-  | Imp _ _ => 1
-  | Tensor _ _ => 1
-  | Plus _ _ => 1
-  | With _ _ => 1
-  | Up _ _ => 1
-  | Down _ _ => 1
+-- /- size of Formula (i.e. the number of connectives) -/
+-- @[simp]
+-- def size {m : M} : Formula m → Nat
+--   | Atom _ => 0
+--   | One => 0
+--   | Zero => 0
+--   | Top => 0
+--   | Imp _ _ => 1
+--   | Tensor _ _ => 1
+--   | Plus _ _ => 1
+--   | With _ _ => 1
+--   | Up _ _ => 1
+--   | Down _ _ => 1
 
 /- general Plus -/
 def Plus_n {m : M} [zero : Allow (𝒪 m).zero] [plus : Allow (𝒪 m).plus] (ℱ : List (Formula m)) :
