@@ -1,4 +1,4 @@
-import AI_SANDBOX.AdjointLogic.ADJE
+import AdjointLogic.ADJE
 
 /-!
 # Identity expansion for ADJᴱ (Theorem 3)

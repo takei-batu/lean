@@ -1,4 +1,4 @@
-import AI_SANDBOX.AdjointLogic.ADJE
+import AdjointLogic.ADJE
 
 /-!
 # The declaration of independence is an invariant of ADJᴱ
