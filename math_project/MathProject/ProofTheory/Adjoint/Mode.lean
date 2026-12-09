@@ -12,8 +12,9 @@ inductive StLabel where
   | C -- Contraction
 deriving DecidableEq, Repr
 
-notation "𝒲" => StLabel.W
-notation "𝒞" => StLabel.C
+/- Enter \weak for 𝖶 and \cont for 𝖢 -/
+notation "𝖶" => StLabel.W
+notation "𝖢" => StLabel.C
 
 /- σ : M → {{}, {W}, {C}, {W,C}} -/
 class HasSigma (M : Type) [Preorder M] where
@@ -78,14 +79,14 @@ instance : HasSigma LNLMode where
   sigma := {
     toFun
     | .L => ∅
-    | .U => {𝒲, 𝒞}
+    | .U => {𝖶, 𝖢}
     monotone' := by
       intro a b h
       cases a <;> cases b
       · exact Finset.Subset.refl ∅
-      · exact Finset.empty_subset {𝒲, 𝒞}
+      · exact Finset.empty_subset {𝖶, 𝖢}
       · contradiction
-      · exact Finset.Subset.refl {𝒲, 𝒞}
+      · exact Finset.Subset.refl {𝖶, 𝖢}
   }
 
 instance : HasOperator LNLMode where
@@ -116,15 +117,15 @@ section Test
 
 open LNLMode StLabel
 
-#eval W
+#eval 𝖶
 
 #check σ L
 #check σ U
 
-#eval W ∈ σ L
-#eval C ∈ σ L
-#eval W ∈ σ U
-#eval C ∈ σ U
+#eval 𝖶 ∈ σ L
+#eval 𝖢 ∈ σ L
+#eval 𝖶 ∈ σ U
+#eval 𝖢 ∈ σ U
 
 example : σ L ⊆ σ U := σ.monotone LNLMode.L_le_U
 

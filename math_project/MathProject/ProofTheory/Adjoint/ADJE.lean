@@ -16,157 +16,264 @@ open scoped Multiset
 
 variable {M : Type} [Preorder M]
 
-/-- Declaration of independence on `Multiset`: `Γ ≥ᵐ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k`. -/
+/-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k`. -/
 abbrev MDoI [HasOperator M] (Γ : Multiset (MFormula M)) (k : M) : Prop :=
   ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k
 
-infix:50 " ≥ᵐ " => MDoI
+infix:50 " ≥ₘ " => MDoI
 
 /-- Sequent derivation for ADJE over `Multiset`. -/
 inductive Derivation [HasSigma M] [HasOperator M] :
 Multiset (MFormula M) → MFormula M → Type where
 /- Identity -/
-| Identity {A : MFormula M} :
-  Derivation {A} A
+| Identity {𝒜 : MFormula M} :
+  Derivation {𝒜} 𝒜
 /- Structural -/
-| Weakening {A C : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝒲 ∈ σ A.1) → Derivation Γ C → Derivation (A ::ₘ Γ) C
-| Contraction {A C : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝒞 ∈ σ A.1) → Derivation (A ::ₘ A ::ₘ Γ) C → Derivation (A ::ₘ Γ) C
-/- Plus and Zero -/
-| Plus_L {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {C : MFormula M}
+| Weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
+  (h : 𝖶 ∈ σ 𝒜.1) → Derivation Γ 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
+| Contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
+  (h : 𝖢 ∈ σ 𝒜.1) → Derivation (𝒜 ::ₘ 𝒜 ::ₘ Γ) 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
+/- Plus and Zero (NOTE:　Γ : List (MFormula M) and explicit for Zero_L) -/
+| Plus_L {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  Derivation (⟨m, A⟩ ::ₘ Γ) C → Derivation (⟨m, B⟩ ::ₘ Γ) C → Derivation (⟨m, A.Plus B⟩ ::ₘ Γ) C
+  Derivation (⟨m, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, B⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, A.Plus B⟩ ::ₘ Γ) 𝒞
 | Plus_R_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {Γ : Multiset (MFormula M)} :
   Derivation Γ ⟨m, A⟩ → Derivation Γ ⟨m, A.Plus B⟩
 | Plus_R_2 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {Γ : Multiset (MFormula M)} :
   Derivation Γ ⟨m, B⟩ → Derivation Γ ⟨m, A.Plus B⟩
-| Zero_L {m : M} [zero : Allow (𝒪 m).zero] {C : MFormula M} {Γ : Multiset (MFormula M)} :
-  Derivation (⟨m, Zero⟩ ::ₘ Γ) C
+| Zero_L {m : M} [zero : Allow (𝒪 m).zero] {𝒞 : MFormula M} (Γ : List (MFormula M)) :
+  Derivation (⟨m, Zero⟩ ::ₘ Γ) 𝒞
 -- no Zero_R
-/- With and Top -/
-| With_L_1 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {C : MFormula M}
+/- With and Top (NOTE:　Γ : List (MFormula M) and explicit for Top_R) -/
+| With_L_1 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  Derivation (⟨m, A⟩ ::ₘ Γ) C → Derivation (⟨m, A.With B⟩ ::ₘ Γ) C
-| With_L_2 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {C : MFormula M}
+  Derivation (⟨m, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, A.With B⟩ ::ₘ Γ) 𝒞
+| With_L_2 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  Derivation (⟨m, B⟩ ::ₘ Γ) C → Derivation (⟨m, A.With B⟩ ::ₘ Γ) C
+  Derivation (⟨m, B⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, A.With B⟩ ::ₘ Γ) 𝒞
 | With_R {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {Γ : Multiset (MFormula M)} :
   Derivation Γ ⟨m, A⟩ → Derivation Γ ⟨m, B⟩ → Derivation Γ ⟨m, A.With B⟩
 -- no Top_L
-| Top_R {m : M} [top : Allow (𝒪 m).top] {Γ : Multiset (MFormula M)} :
+| Top_R {m : M} [top : Allow (𝒪 m).top] (Γ : List (MFormula M)) :
   Derivation Γ ⟨m, Top⟩
 /- Tensor and One -/
-| Tensor_L {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m} {C : MFormula M}
+| Tensor_L {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  Derivation (⟨m, A⟩ ::ₘ ⟨m, B⟩ ::ₘ Γ) C → Derivation (⟨m, A.Tensor B⟩ ::ₘ Γ) C
+  Derivation (⟨m, A⟩ ::ₘ ⟨m, B⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, A.Tensor B⟩ ::ₘ Γ) 𝒞
 | Tensor_R {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m}
   (Φ₁ Φ₂ : Multiset (MFormula M)) :
   Derivation Φ₁ ⟨m, A⟩ → Derivation Φ₂ ⟨m, B⟩ → Derivation (Φ₁ + Φ₂) ⟨m, A.Tensor B⟩
-| One_L {m : M} [one : Allow (𝒪 m).one] {C : MFormula M} {Γ : Multiset (MFormula M)} :
-  Derivation Γ C → Derivation (⟨m, One⟩ ::ₘ Γ) C
+| One_L {m : M} [one : Allow (𝒪 m).one] {𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
+  Derivation Γ 𝒞 → Derivation (⟨m, One⟩ ::ₘ Γ) 𝒞
 | One_R {m : M} [one : Allow (𝒪 m).one] :
   Derivation 0 ⟨m, One⟩
 /- Imp -/
-| Imp_L {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {C : MFormula M}
+| Imp_L {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {𝒞 : MFormula M}
   (Φ₁ Φ₂ : Multiset (MFormula M)) :
-  (side : Φ₁ ≥ᵐ m) → Derivation Φ₁ ⟨m, A⟩ → Derivation (⟨m, B⟩ ::ₘ Φ₂) C →
-  Derivation (⟨m, A.Imp B⟩ ::ₘ (Φ₁ + Φ₂)) C
+  (side : Φ₁ ≥ₘ m) → Derivation Φ₁ ⟨m, A⟩ → Derivation (⟨m, B⟩ ::ₘ Φ₂) 𝒞 →
+  Derivation (⟨m, A.Imp B⟩ ::ₘ (Φ₁ + Φ₂)) 𝒞
 | Imp_R {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {Γ : Multiset (MFormula M)} :
   Derivation (⟨m, A⟩ ::ₘ Γ) ⟨m, B⟩ → Derivation Γ ⟨m, A.Imp B⟩
 /- Shift -/
-| Down_L {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l} {C : MFormula M}
+| Down_L {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  Derivation (⟨l, A⟩ ::ₘ Γ) C → Derivation (⟨m, Down h A⟩ ::ₘ Γ) C
+  Derivation (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, Down h A⟩ ::ₘ Γ) 𝒞
 | Down_R {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l}
   {Γ : Multiset (MFormula M)} :
-  (side : Γ ≥ᵐ l) → Derivation Γ ⟨l, A⟩ → Derivation Γ ⟨m, Down h A⟩
-| Up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {C : MFormula M}
+  (side : Γ ≥ₘ l) → Derivation Γ ⟨l, A⟩ → Derivation Γ ⟨m, Down h A⟩
+| Up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  (side : l ≥ C.1) → Derivation (⟨l, A⟩ ::ₘ Γ) C → Derivation (⟨m, Up h A⟩ ::ₘ Γ) C
+  (side : l ≥ 𝒞.1) → Derivation (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, Up h A⟩ ::ₘ Γ) 𝒞
 | Up_R {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l}
   {Γ : Multiset (MFormula M)} :
   Derivation Γ ⟨l, A⟩ → Derivation Γ ⟨m, Up h A⟩
 
 infix:45 " ⇒ " => Derivation
 
+namespace Derivation
+
+def getList [HasSigma M] [HasOperator M] [DecidableEq M]
+  {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} : (Γ ⇒ 𝒞) → List (MFormula M)
+| .Identity (𝒜 := 𝒜) => [𝒜]
+| .Weakening (𝒜 := 𝒜) _ 𝒟 => 𝒜 :: getList 𝒟
+| .Contraction (𝒜 := 𝒜) _ 𝒟 => (getList 𝒟).erase 𝒜
+| .Plus_L (plus := _) (A := A) (B := B) 𝒟 _ => ⟨_, A.Plus B⟩ :: (getList 𝒟).erase ⟨_, A⟩
+| .Plus_R_1 (plus := _) 𝒟 => getList 𝒟
+| .Plus_R_2 (plus := _) 𝒟 => getList 𝒟
+| .Zero_L (zero := _) Γ => ⟨_, Zero⟩ :: Γ
+| .With_L_1 (with_ := _) (A := A) (B := B) 𝒟 => ⟨_, A.With B⟩ :: (getList 𝒟).erase ⟨_, A⟩
+| .With_L_2 (with_ := _) (A := A) (B := B) 𝒟 => ⟨_, A.With B⟩ :: (getList 𝒟).erase ⟨_, B⟩
+| .With_R (with_ := _) 𝒟₁ _ => getList 𝒟₁
+| .Top_R (top := _) Γ => Γ
+| .Tensor_L (tensor := _) (A := A) (B := B) 𝒟 =>
+  ⟨_, A.Tensor B⟩ :: ((getList 𝒟).erase ⟨_, A⟩).erase ⟨_, B⟩
+| .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂ => getList 𝒟₁ ++ getList 𝒟₂
+| .One_L (m := m) (one := h) 𝒟 => ⟨m, Formula.One (one := h)⟩ :: getList 𝒟
+| .One_R (one := _) => []
+| .Imp_L (imp := _) (A := A) (B := B) _ _ _ 𝒟₁ 𝒟₂ =>
+  ⟨_, A.Imp B⟩ :: (getList 𝒟₁ ++ (getList 𝒟₂).erase ⟨_, B⟩)
+| .Imp_R (imp := _) (A := A) 𝒟 => (getList 𝒟).erase ⟨_, A⟩
+| .Down_L (down := _) (h := h) (A := A) 𝒟 => ⟨_, Down h A⟩ :: (getList 𝒟).erase ⟨_, A⟩
+| .Down_R (down := _) _ 𝒟 => getList 𝒟
+| .Up_L (up := _) (h := h) (A := A) _ 𝒟 => ⟨_, Up h A⟩ :: (getList 𝒟).erase ⟨_, A⟩
+| .Up_R (up := _) 𝒟 => getList 𝒟
+
+@[simp]
+theorem getList_eq [HasSigma M] [HasOperator M] [DecidableEq M]
+  {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} (𝒟 : Γ ⇒ 𝒞) :
+  (𝒟.getList : Multiset (MFormula M)) = Γ := by
+  induction 𝒟 <;>
+    simp only [getList, ← Multiset.cons_coe, ← Multiset.coe_add,
+    ← Multiset.coe_erase, Multiset.coe_nil, Multiset.erase_cons_head, *]; rfl
+
 /-- Admissibility of generalized Weakening over `Multiset`. -/
-def Weakening' [HasSigma M] [HasOperator M] {C : MFormula M} {Γ₁ Γ : Multiset (MFormula M)}
-  (h : ∀ x ∈ Γ₁, 𝒲 ∈ σ x.1) :
-  (Γ ⇒ C) → ((Γ₁ + Γ) ⇒ C) := by
-  sorry
+def Weakening' [HasSigma M] [HasOperator M] {𝒞 : MFormula M} {Γ : Multiset (MFormula M)}
+  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖶 ∈ σ x.1) (𝒟 : (Γ ⇒ 𝒞)) :
+  ((Γ₁ : Multiset (MFormula M)) + Γ) ⇒ 𝒞 := by
+  induction Γ₁ generalizing Γ with
+  | nil => simp only [Multiset.coe_nil, Multiset.zero_add]; assumption
+  | cons 𝒜 Γ' ih =>
+    simp only [← Multiset.cons_coe, Multiset.cons_add]
+    have h𝒜_weak : 𝖶 ∈ σ 𝒜.fst := by grind
+    have hΓ'_weak : ∀ x ∈ Γ', 𝖶 ∈ σ x.fst := by grind
+    apply Weakening h𝒜_weak
+    exact ih hΓ'_weak 𝒟
 
 /-- Admissibility of generalized Contraction over `Multiset`. -/
-def Contraction' [HasSigma M] [HasOperator M] {C : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
-  (h : ∀ x ∈ Γ₁, 𝒞 ∈ σ x.1) :
-  (((Γ₁ + Γ₁) + Γ₂) ⇒ C) → ((Γ₁ + Γ₂) ⇒ C) := by
-  sorry
+def Contraction' [HasSigma M] [HasOperator M] {𝒞 : MFormula M} {Γ₂ : Multiset (MFormula M)}
+  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖢 ∈ σ x.1)
+  (𝒟 : (((Γ₁ + Γ₁ : Multiset (MFormula M)) + Γ₂) ⇒ 𝒞)) :
+  ((Γ₁ : Multiset (MFormula M)) + Γ₂) ⇒ 𝒞 := by
+  induction Γ₁ generalizing Γ₂ with
+  | nil => simp only [Multiset.coe_nil, Multiset.zero_add] at 𝒟 ⊢; assumption
+  | cons 𝒜 Γ' ih =>
+    simp only [← Multiset.cons_coe, Multiset.cons_add, Multiset.add_cons] at 𝒟 ⊢
+    have h𝒜_cont : 𝖢 ∈ σ 𝒜.fst := by grind
+    have hΓ'_cont : ∀ x ∈ Γ', 𝖢 ∈ σ x.fst := by grind
+    apply Contraction h𝒜_cont
+    simp only [Multiset.coe_add, ← Multiset.add_cons] at 𝒟 ⊢
+    exact ih hΓ'_cont 𝒟
 
--- =============================================================================
--- Concrete Examples
--- =============================================================================
+end Derivation
 
-section Test
+abbrev MDerivation (M : Type) [Preorder M] [HasSigma M] [HasOperator M] :=
+  Σ (Γ : Multiset (MFormula M)) (𝒞 : MFormula M), Derivation Γ 𝒞
 
-open Multiset Formula LNLMode Derivation
+inductive SubDerivation {M : Type} [Preorder M] [HasSigma M] [HasOperator M] :
+  MDerivation M → MDerivation M → Prop where
+| weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖶 ∈ σ 𝒜.1) (𝒟 : Γ ⇒ 𝒞) :
+  SubDerivation ⟨Γ, 𝒞, 𝒟⟩ ⟨𝒜 ::ₘ Γ, 𝒞, .Weakening h 𝒟⟩
+| contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖢 ∈ σ 𝒜.1)
+  (𝒟 : (𝒜 ::ₘ 𝒜 ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨𝒜 ::ₘ 𝒜 ::ₘ Γ, 𝒞, 𝒟⟩ ⟨𝒜 ::ₘ Γ, 𝒞, .Contraction h 𝒟⟩
+| plus_L_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟₁ : (⟨m, A⟩ ::ₘ Γ) ⇒ 𝒞) (𝒟₂ : (⟨m, B⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, A⟩ ::ₘ Γ, 𝒞, 𝒟₁⟩ ⟨⟨m, A.Plus B⟩ ::ₘ Γ, 𝒞, .Plus_L (plus := plus) 𝒟₁ 𝒟₂⟩
+| plus_L_2 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟₁ : (⟨m, A⟩ ::ₘ Γ) ⇒ 𝒞) (𝒟₂ : (⟨m, B⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, B⟩ ::ₘ Γ, 𝒞, 𝒟₂⟩ ⟨⟨m, A.Plus B⟩ ::ₘ Γ, 𝒞, .Plus_L (plus := plus) 𝒟₁ 𝒟₂⟩
+| plus_R_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {Γ : Multiset (MFormula M)}
+  (𝒟 : Γ ⇒ ⟨m, A⟩) :
+  SubDerivation ⟨Γ, ⟨m, A⟩, 𝒟⟩ ⟨Γ, ⟨m, A.Plus B⟩, .Plus_R_1 (plus := plus) 𝒟⟩
+| plus_R_2 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {Γ : Multiset (MFormula M)}
+  (𝒟 : Γ ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨Γ, ⟨m, B⟩, 𝒟⟩ ⟨Γ, ⟨m, A.Plus B⟩, .Plus_R_2 (plus := plus) 𝒟⟩
+| with_L_1 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟 : (⟨m, A⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, A⟩ ::ₘ Γ, 𝒞, 𝒟⟩ ⟨⟨m, A.With B⟩ ::ₘ Γ, 𝒞, .With_L_1 (with_ := with_) 𝒟⟩
+| with_L_2 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟 : (⟨m, B⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, B⟩ ::ₘ Γ, 𝒞, 𝒟⟩ ⟨⟨m, A.With B⟩ ::ₘ Γ, 𝒞, .With_L_2 (with_ := with_) 𝒟⟩
+| with_R_1 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {Γ : Multiset (MFormula M)}
+  (𝒟₁ : Γ ⇒ ⟨m, A⟩) (𝒟₂ : Γ ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨Γ, ⟨m, A⟩, 𝒟₁⟩ ⟨Γ, ⟨m, A.With B⟩, .With_R (with_ := with_) 𝒟₁ 𝒟₂⟩
+| with_R_2 {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m} {Γ : Multiset (MFormula M)}
+  (𝒟₁ : Γ ⇒ ⟨m, A⟩) (𝒟₂ : Γ ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨Γ, ⟨m, B⟩, 𝒟₂⟩ ⟨Γ, ⟨m, A.With B⟩, .With_R (with_ := with_) 𝒟₁ 𝒟₂⟩
+| tensor_L {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟 : (⟨m, A⟩ ::ₘ ⟨m, B⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, A⟩ ::ₘ ⟨m, B⟩ ::ₘ Γ, 𝒞, 𝒟⟩
+    ⟨⟨m, A.Tensor B⟩ ::ₘ Γ, 𝒞, .Tensor_L (tensor := tensor) 𝒟⟩
+| tensor_R_1 {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m}
+  (Φ₁ Φ₂ : Multiset (MFormula M)) (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Φ₂ ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨Φ₁, ⟨m, A⟩, 𝒟₁⟩
+    ⟨Φ₁ + Φ₂, ⟨m, A.Tensor B⟩, .Tensor_R (tensor := tensor) Φ₁ Φ₂ 𝒟₁ 𝒟₂⟩
+| tensor_R_2 {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m}
+  (Φ₁ Φ₂ : Multiset (MFormula M)) (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Φ₂ ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨Φ₂, ⟨m, B⟩, 𝒟₂⟩
+    ⟨Φ₁ + Φ₂, ⟨m, A.Tensor B⟩, .Tensor_R (tensor := tensor) Φ₁ Φ₂ 𝒟₁ 𝒟₂⟩
+| one_L {m : M} [one : Allow (𝒪 m).one] {𝒞 : MFormula M} {Γ : Multiset (MFormula M)}
+  (𝒟 : Γ ⇒ 𝒞) :
+  SubDerivation ⟨Γ, 𝒞, 𝒟⟩ ⟨⟨m, One⟩ ::ₘ Γ, 𝒞, .One_L (one := one) 𝒟⟩
+| imp_L_1 {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {𝒞 : MFormula M}
+  (Φ₁ Φ₂ : Multiset (MFormula M)) (side : Φ₁ ≥ₘ m)
+  (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : (⟨m, B⟩ ::ₘ Φ₂) ⇒ 𝒞) :
+  SubDerivation ⟨Φ₁, ⟨m, A⟩, 𝒟₁⟩
+    ⟨⟨m, A.Imp B⟩ ::ₘ (Φ₁ + Φ₂), 𝒞, .Imp_L (imp := imp) Φ₁ Φ₂ side 𝒟₁ 𝒟₂⟩
+| imp_L_2 {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {𝒞 : MFormula M}
+  (Φ₁ Φ₂ : Multiset (MFormula M)) (side : Φ₁ ≥ₘ m)
+  (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : (⟨m, B⟩ ::ₘ Φ₂) ⇒ 𝒞) :
+  SubDerivation ⟨⟨m, B⟩ ::ₘ Φ₂, 𝒞, 𝒟₂⟩
+    ⟨⟨m, A.Imp B⟩ ::ₘ (Φ₁ + Φ₂), 𝒞, .Imp_L (imp := imp) Φ₁ Φ₂ side 𝒟₁ 𝒟₂⟩
+| imp_R {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m} {Γ : Multiset (MFormula M)}
+  (𝒟 : (⟨m, A⟩ ::ₘ Γ) ⇒ ⟨m, B⟩) :
+  SubDerivation ⟨⟨m, A⟩ ::ₘ Γ, ⟨m, B⟩, 𝒟⟩ ⟨Γ, ⟨m, A.Imp B⟩, .Imp_R (imp := imp) 𝒟⟩
+| down_L {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (𝒟 : (⟨l, A⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨l, A⟩ ::ₘ Γ, 𝒞, 𝒟⟩ ⟨⟨m, Down h A⟩ ::ₘ Γ, 𝒞, .Down_L (down := down) 𝒟⟩
+| down_R {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l}
+  {Γ : Multiset (MFormula M)} (side : Γ ≥ₘ l) (𝒟 : Γ ⇒ ⟨l, A⟩) :
+  SubDerivation ⟨Γ, ⟨l, A⟩, 𝒟⟩ ⟨Γ, ⟨m, Down h A⟩, .Down_R (down := down) side 𝒟⟩
+| up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {𝒞 : MFormula M}
+  {Γ : Multiset (MFormula M)} (side : l ≥ 𝒞.1) (𝒟 : (⟨l, A⟩ ::ₘ Γ) ⇒ 𝒞) :
+  SubDerivation ⟨⟨l, A⟩ ::ₘ Γ, 𝒞, 𝒟⟩ ⟨⟨m, Up h A⟩ ::ₘ Γ, 𝒞, .Up_L (up := up) side 𝒟⟩
+| up_R {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {Γ : Multiset (MFormula M)}
+  (𝒟 : Γ ⇒ ⟨l, A⟩) :
+  SubDerivation ⟨Γ, ⟨l, A⟩, 𝒟⟩ ⟨Γ, ⟨m, Up h A⟩, .Up_R (up := up) 𝒟⟩
 
-/-- `A ⊕ B ⊢ A ⊕ B` -/
-example (A B : Formula L) : {⟨L, A.Plus B⟩} ⇒ ⟨L, A.Plus B⟩ := by
-  apply Identity
+infix:50 " ≺ᴰ " => SubDerivation
 
-/-- `A ⊕ B ⊢ B ⊕ A` -/
-example (A B : Formula L) : {⟨L, A.Plus B⟩} ⇒ ⟨L, B.Plus A⟩ := by
-  apply Plus_L
-  · apply Plus_R_2; apply Identity
-  · apply Plus_R_1; apply Identity
+private def MDerivation.premises [HasSigma M] [HasOperator M] :
+  MDerivation M → List (MDerivation M)
+| ⟨_, _, .Identity⟩ | ⟨_, _, .Zero_L (zero := _) _⟩
+| ⟨_, _, .Top_R (top := _) _⟩ | ⟨_, _, .One_R (one := _)⟩ => []
+| ⟨_, _, .Weakening _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Contraction _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Plus_L (plus := _) 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
+| ⟨_, _, .Plus_R_1 (plus := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Plus_R_2 (plus := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .With_L_1 (with_ := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .With_L_2 (with_ := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .With_R (with_ := _) 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
+| ⟨_, _, .Tensor_L (tensor := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
+| ⟨_, _, .One_L (one := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
+| ⟨_, _, .Imp_R (imp := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Down_L (down := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Down_R (down := _) _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Up_L (up := _) _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
+| ⟨_, _, .Up_R (up := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
 
-/-- `A ⊗ B ⊢ B ⊗ A` -/
-example (A B : Formula L) : {⟨L, A.Tensor B⟩} ⇒ ⟨L, B.Tensor A⟩ := by
-  apply Tensor_L
-  rw [Multiset.cons_swap]
-  refine Tensor_R (m := L) {⟨L, B⟩} {⟨L, A⟩} ?_ ?_
-  · apply Identity
-  · apply Identity
+private theorem subDerivation_mem_premises [HasSigma M] [HasOperator M]
+  {x y : MDerivation M} (h : x ≺ᴰ y) : x ∈ y.premises := by
+  cases h <;> simp [MDerivation.premises]
 
-/-- `A, A ⊸ B ⊢ B` -/
-example (A B : Formula L) : {⟨L, A⟩, ⟨L, A.Imp B⟩} ⇒ ⟨L, B⟩ := by
-  rw [Multiset.pair_comm]
-  refine Imp_L (m := L) {⟨L, A⟩} 0 ?_ ?_ ?_
-  · intro x hx; simp at hx; rw [hx]
-  · apply Identity
-  · apply Identity
+theorem acc_subDerivation [HasSigma M] [HasOperator M]
+  {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} (𝒟 : Γ ⇒ 𝒞) :
+  Acc (SubDerivation (M := M)) ⟨Γ, 𝒞, 𝒟⟩ := by
+  induction 𝒟 <;> refine ⟨_, fun y h => ?_⟩ <;>
+    have hm := subDerivation_mem_premises h <;>
+    simp only [MDerivation.premises, List.mem_cons, List.not_mem_nil, or_false] at hm <;>
+    -- (try exact False.elim hm) <;>
+    (try (rwa [hm])) <;>
+    (rcases hm with rfl | rfl <;> assumption)
 
-/-- `⊢ A ⊸ B ⊸ (A ⊗ B)` -/
-example (A B : Formula L) : (0 : Multiset (MFormula LNLMode)) ⇒ ⟨L, A.Imp (B.Imp (A.Tensor B))⟩ := by
-  apply Imp_R; apply Imp_R
-  rw [Multiset.cons_swap]
-  refine Tensor_R (m := L) {⟨L, A⟩} {⟨L, B⟩} ?_ ?_
-  · apply Identity
-  · apply Identity
+theorem wf_subDerivation [HasSigma M] [HasOperator M] :
+  WellFounded (SubDerivation (M := M)) :=
+  ⟨fun ⟨_, _, 𝒟⟩ => acc_subDerivation 𝒟⟩
 
-/-- `↑A : U ⊢ A ⊗ A : L` -/
-example (A : Formula L) : {⟨U, Up L_le_U A⟩} ⇒ ⟨L, A.Tensor A⟩ := by
-  refine Contraction (A := ⟨U, Up L_le_U A⟩) ?_ ?_
-  · dsimp; decide
-  · refine Tensor_R (m := L) {⟨U, Up L_le_U A⟩} {⟨U, Up L_le_U A⟩} ?_ ?_
-    · apply Up_L
-      · exact le_rfl
-      · apply Identity
-    · apply Up_L
-      · exact le_rfl
-      · apply Identity
-
-/-- `A : U, B : L ⊢ B` -/
-example (A : Formula U) (B : Formula L) : {⟨U, A⟩, ⟨L, B⟩} ⇒ ⟨L, B⟩ := by
-  refine Weakening (A := ⟨U, A⟩) ?_ ?_
-  · dsimp; decide
-  · apply Identity
-
-/-- `↓A ⊢ ↓A` -/
-example (A : Formula U) : {⟨L, Down L_le_U A⟩} ⇒ ⟨L, Down L_le_U A⟩ := by
-  apply Down_L
-  apply Down_R
-  · intro x hx; simp at hx; rw [hx]
-  · apply Identity
-
-end Test
+instance instWFSubDerivation [HasSigma M] [HasOperator M] :
+  WellFoundedRelation (MDerivation M) where
+  rel := SubDerivation
+  wf := wf_subDerivation

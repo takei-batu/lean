@@ -123,19 +123,37 @@ def With_n {m : M} [top : Allow (𝒪 m).top] [with_ : Allow (𝒪 m).with_] (�
   | A :: rest => .With A (With_n (top := top) rest)
 
 /- ToString Formula m -/
-def toString {m : M} [ToString M] : Formula m → String
-  | @Atom _ _ _ _ _ p => s!"{p}({m})"
-  | @Imp _ _ _ _ _ A B => s!"({toString A} ⊸({m}) {toString B})"
-  | @Tensor _ _ _ _ _ A B => s!"({toString A} ⊗({m}) {toString B})"
-  | @One _ _ _ _ _ => s!"1({m})"
-  | @Plus _ _ _ _ _ A B => s!"({toString A} ⊕({m}) {toString B})"
-  | @Zero _ _ _ _ _ => s!"0({m})"
-  | @With _ _ _ _ _ A B => s!"({toString A} & {toString B})"
-  | @Top _ _ _ _ _ => s!"⊤({m})"
-  | @Up _ _ _ k _ _ _ A => s!"(↑({k},{m}){toString A})"
-  | @Down _ _ _ l _ _ _ A => s!"(↓({l},{m}){toString A})"
-instance {m : M} [ToString M] : ToString (Formula m) where
+def toStringAux {m : M} (paren : Bool) : Formula m → String
+  | .Atom (atom := _) p => p
+  | .One (one := _) => "1"
+  | .Zero (zero := _) => "0"
+  | .Top (top := _) => "⊤"
+  | .Imp (imp := _) A B =>
+    let s := s!"{toStringAux true A} ⊸ {toStringAux true B}"
+    if paren then s!"({s})" else s
+  | .Tensor (tensor := _) A B =>
+    let s := s!"{toStringAux true A} ⊗ {toStringAux true B}"
+    if paren then s!"({s})" else s
+  | .Plus (plus := _) A B =>
+    let s := s!"{toStringAux true A} ⊕ {toStringAux true B}"
+    if paren then s!"({s})" else s
+  | .With (with_ := _) A B =>
+    let s := s!"{toStringAux true A} & {toStringAux true B}"
+    if paren then s!"({s})" else s
+  | .Up (up := _) _ A => s!"↑ {toStringAux true A}"
+  | .Down (down := _) _ A => s!"↓ {toStringAux true A}"
+
+def toString {m : M} (A : Formula m) : String :=
+  toStringAux false A
+
+instance {m : M} : ToString (Formula m) where
   toString := Formula.toString
+
+instance [ToString M] : ToString (MFormula M) where
+  toString
+  | ⟨m, .Up (k := k) (up := _) _ A⟩ => s!"↑ {Formula.toStringAux true A} : ({k}→{m})"
+  | ⟨m, .Down (l := l) (down := _) _ A⟩ => s!"↓ {Formula.toStringAux true A} : ({l}→{m})"
+  | ⟨m, A⟩ => s!"{Formula.toString A} : {m}"
 
 -- /- encapsulation of mode -/
 -- def hideMode {m : M} (A : Formula m) : Σ m : M, Formula m := ⟨m, A⟩

@@ -1,9 +1,17 @@
 {
     "lean4.input.customTranslations": {
+
         "^G4ip": "ᴳ⁴ⁱᵖ",
         "^G3ip": "ᴳ³ⁱᵖ",
         "^LK": "ᴸᴷ",
         "^LJ": "ᴸᴶ",
+        "weak": "𝖶",
+        "cont": "𝖢",
+        ">=m": "≥ₘ",
+        "::m": "::ₘ",
+        "<f": "≺ᶠ",
+        "<D": "≺ᴰ",
+        "<cut": "≺ᶜᵘᵗ",
     },
     "claudeCode.enableReopenClosedSessionShortcut": false
 }
