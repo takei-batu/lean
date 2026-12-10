@@ -9,12 +9,12 @@ Toggle any benchmark by changing `#bench` ↔ `#skip` on its `def`:
 - `#skip`  : skips elaborating the declaration completely (0 cost).
 
 Ordered from lightest to heaviest (measured on skeleton with `sorry`):
-1. `principal_cases_nested` : Two-stage `cases 𝒟` → `cases ℰ` (23,772 hb / 1,659 ms)
-2. `principal_cases_flat`   : Flat `cases 𝒟` + `all_goals cases ℰ` (25,273 hb / 1,793 ms)
-3. `principal_split`        : Per-connective helpers + 1-stage `match 𝒟` (50,462 hb / 2,008 ms)
-4. `multicut_direct`        : Direct exhaustive `match 𝒟, ℰ`, 42 arms (141,726 hb / 5,290 ms)
-5. `principal_two_stage`    : Two-stage `match 𝒟` → `match ℰ` (267,135 hb / 12,310 ms)
-6. `principal_parallel`     : Parallel `match 𝒟, ℰ` with pruning (~1.3M+ hb)
+1. `principal_cases_nested` : Two-stage `cases 𝒟` → `cases ℰ` (24,318 hb / 1,566 ms)
+2. `principal_cases_flat`   : Flat `cases 𝒟` + `all_goals cases ℰ` (25,866 hb / 1,748 ms)
+3. `principal_split`        : Per-connective helpers + 1-stage `match 𝒟` (58,373 hb / 2,236 ms)
+4. `multicut_direct`        : Direct exhaustive `match 𝒟, ℰ`, 42 arms (149,640 hb / 5,756 ms)
+5. `principal_two_stage`    : Two-stage `match 𝒟` → `match ℰ` (275,283 hb / 14,055 ms)
+6. `principal_parallel`     : Parallel `match 𝒟, ℰ` with pruning (1,472,248 hb / 73,634 ms)
 -/
 
 open Formula Derivation
@@ -86,7 +86,7 @@ variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
 variable {n : ℕ} {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
 
 -- =============================================================================
--- 1. Flat `cases 𝒟` + `all_goals cases ℰ` (no nesting, no repeated `| _ =>`)
+-- 1. Flat `cases 𝒟` + `all_goals cases ℰ` (25,866 hb / 1,748 ms)
 -- =============================================================================
 
 #bench
@@ -111,7 +111,7 @@ def principal_cases_flat [DecidableEq M]
   case Up_R.Up_L => sorry
 
 -- =============================================================================
--- 2. Two-stage `cases 𝒟` → `cases ℰ` (~24,621 hb / ~1.7 s)
+-- 2. Two-stage `cases 𝒟` → `cases ℰ` (24,318 hb / 1,566 ms)
 -- =============================================================================
 
 #bench
@@ -162,7 +162,7 @@ def principal_cases_nested [DecidableEq M]
   | _ => simp at h_D
 
 -- =============================================================================
--- 3. Per-connective helpers + 1-stage `match 𝒟` dispatcher
+-- 3. Per-connective helpers + 1-stage `match 𝒟` dispatcher (58,373 hb / 2,236 ms)
 -- =============================================================================
 
 private def p_plus_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m}
@@ -264,7 +264,7 @@ def principal_split [DecidableEq M]
   | .Up_R (up := _) 𝒟' => exact p_up h_doi h_mk h_mu 𝒟' ℰ h_E h_cut ih
 
 -- =============================================================================
--- 4. Direct exhaustive `match 𝒟, ℰ` (`G3ip.lean` style, ~141,687 hb / ~5.3 s)
+-- 4. Direct exhaustive `match 𝒟, ℰ` (`G3ip.lean` style, 149,640 hb / 5,756 ms)
 -- =============================================================================
 
 #bench
@@ -325,7 +325,7 @@ def multicut_direct [DecidableEq M]
   | _, .Up_L (up := _) _ _ => sorry
 
 -- =============================================================================
--- 5. Two-stage `match 𝒟` → `match ℰ` (~267,530 hb / ~12.4 s)
+-- 5. Two-stage `match 𝒟` → `match ℰ` (275,283 hb / 14,055 ms)
 -- =============================================================================
 
 #bench
@@ -360,7 +360,7 @@ def principal_two_stage [DecidableEq M]
     match ℰ with | .Up_L (up := _) (Γ := Δ) h_side ℰ' => sorry
 
 -- =============================================================================
--- 6. Parallel `match 𝒟, ℰ` with missing-case pruning (~1472185 hb)
+-- 6. Parallel `match 𝒟, ℰ` with missing-case pruning (1,472,248 hb / 73,634 ms)
 -- =============================================================================
 
 #bench

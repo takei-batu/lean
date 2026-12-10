@@ -86,12 +86,12 @@ Dependent `match` on 21-constructor inductives generates large auxiliary matcher
 
 | # | Strategy | Heartbeats | Wall Time | Notes |
 |---|---|---:|---:|---|
-| 1 | `principal_cases_nested` | 23,772 | 1,659 ms | 2-stage `cases 𝒟` → `cases ℰ` |
-| 2 | `principal_cases_flat` | **25,273** | **1,793 ms** | Flat `cases`, no `maxHeartbeats` bump |
-| 3 | `principal_split` | 50,462 | 2,008 ms | Per-connective helpers + 1-stage `match 𝒟` |
-| 4 | `multicut_direct` | 141,726 | 5,290 ms | Direct exhaustive `match 𝒟, ℰ` (42 arms, `G3ip`-style) |
-| 5 | `principal_two_stage` | 267,135 | 12,310 ms | 2-stage `match 𝒟` → `match ℰ` (exceeds default 200k limit) |
-| 6 | `principal_parallel` | 1,418,457 | 68,357 ms | Parallel `match 𝒟, ℰ` (21×21 matcher before pruning) |
+| 1 | `principal_cases_nested` | 24,318 | 1,566 ms | 2-stage `cases 𝒟` → `cases ℰ` |
+| 2 | `principal_cases_flat` | **25,866** | **1,748 ms** | Flat `cases`, no `maxHeartbeats` bump |
+| 3 | `principal_split` | 58,373 | 2,236 ms | Per-connective helpers + 1-stage `match 𝒟` |
+| 4 | `multicut_direct` | 149,640 | 5,756 ms | Direct exhaustive `match 𝒟, ℰ` (42 arms, `G3ip`-style) |
+| 5 | `principal_two_stage` | 275,283 | 14,055 ms | 2-stage `match 𝒟` → `match ℰ` (exceeds default 200k limit) |
+| 6 | `principal_parallel` | 1,472,248 | 73,634 ms | Parallel `match 𝒟, ℰ` (21×21 matcher before pruning) |
 
 Toggle individual benchmarks in [Benchmark_Multicut.lean](Benchmark_Multicut.lean) by switching `#bench` ↔ `#skip`.
 
