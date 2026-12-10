@@ -360,7 +360,7 @@ def principal_two_stage [DecidableEq M]
     match ℰ with | .Up_L (up := _) (Γ := Δ) h_side ℰ' => sorry
 
 -- =============================================================================
--- 6. Parallel `match 𝒟, ℰ` with missing-case pruning (~1,333,699 hb)
+-- 6. Parallel `match 𝒟, ℰ` with missing-case pruning (~1472185 hb)
 -- =============================================================================
 
 #bench
