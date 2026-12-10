@@ -82,7 +82,7 @@ set_option linter.unusedDecidableInType false in
 
 `[DecidableEq M]` is kept intentionally so that the theorem remains fully constructive
 (without `Classical.choice`), matching `cut_free` / `Multicut` which need decidable mode
-equality for `Derivation.getList` and `splitConsN`. -/
+equality for `Derivation.getList` and `splitReplicate`. -/
 theorem Cut_Elimination [DecidableEq M] : (Γ ⊢ 𝒞) ↔ (Γ ⊢ᶜᵘᵗ 𝒞) := by
   constructor
   · intro ⟨𝒟⟩

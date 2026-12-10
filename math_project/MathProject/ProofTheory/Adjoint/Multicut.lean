@@ -1,4 +1,3 @@
-import Mathlib.Algebra.Order.Group.Multiset
 import MathProject.ProofTheory.Adjoint.Basic_Multicut
 
 /-!
@@ -16,9 +15,10 @@ variable {n : ℕ} {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ Δ : Multiset (MFormula
 -- =============================================================================
 
 def weakening [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hW : 𝖶 ∈ σ 𝒜.1) (hΔ : Δ = Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hW : 𝖶 ∈ σ 𝒜.1) (hΔ : Δ = Multiset.replicate 0 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
+  simp only [Multiset.replicate_zero, zero_add] at hΔ
   subst hΔ
   have h_eq : (𝒟.getList : Multiset (MFormula M)) = Γ₁ := getList_eq 𝒟
   have h : ∀ x ∈ 𝒟.getList, 𝖶 ∈ σ x.1 := fun x hx =>
@@ -31,7 +31,7 @@ def weakening [DecidableEq M]
 -- =============================================================================
 
 def 𝒟_identity
-  (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (hD : 𝒟.ruleKind = .id) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
@@ -40,21 +40,24 @@ def 𝒟_identity
   | Identity => exact Contraction_n n h_mu ℰ
 
 def ℰ_identity
-  (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (hE : ℰ.ruleKind = .id) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
   match ℰ with
   | Identity =>
+    rw [Multiset.replicate_succ, Multiset.cons_add] at hΔ
     have ⟨h𝒞, h0⟩ := (Multiset.singleton_eq_cons_iff _).mp hΔ
-    simpa [h𝒞, cons_n_zero h0] using 𝒟
+    have hΓ₂ : Γ₂ = 0 := Multiset.eq_zero_of_subset_zero (h0 ▸ Multiset.subset_add_right)
+    simpa [h𝒞, hΓ₂] using 𝒟
 
 -- =============================================================================
 -- 3. Case 2a: Left Commutative (`n + 1`, `𝒟` side)
 -- =============================================================================
 
 def 𝒟_commutative_struct
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .struct)
   (ih : CutIH 𝒟 ℰ) :
@@ -64,7 +67,8 @@ def 𝒟_commutative_struct
   | .Contraction (𝒜 := φ) (Γ := Γ₁') hC 𝒟' => sorry
 
 def 𝒟_commutative_left [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .left)
   (ih : CutIH 𝒟 ℰ) :
@@ -85,7 +89,8 @@ def 𝒟_commutative_left [DecidableEq M]
 -- =============================================================================
 
 def ℰ_commutative_right [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .right)
   (ih : CutIH 𝒟 ℰ) :
@@ -102,7 +107,8 @@ def ℰ_commutative_right [DecidableEq M]
   | .Up_R (l := l) (m := m) (up := _) (h := h) (A := A) ℰ' => sorry
 
 def ℰ_commutative_struct [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .struct) (h_ncut : ¬ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
@@ -112,7 +118,8 @@ def ℰ_commutative_struct [DecidableEq M]
   | .Contraction (𝒜 := φ) (Γ := Δ') hC ℰ' => sorry
 
 def ℰ_commutative_left [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_ncut : ¬ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
@@ -126,18 +133,18 @@ def ℰ_commutative_left [DecidableEq M]
   | .One_L (m := m) (one := _) (Γ := Δ') ℰ' => sorry
   | .Imp_L (m := m) (imp := _) (A := A) (B := B) Δ₁ Δ₂ h₁ ℰ₁ ℰ₂ =>
     simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ₁₂⟩ := cons_n_eq_cons_of_ne hΔ h_ncut
-    obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ_e⟩ := splitConsN hΔ₁₂
+    have ⟨hΓ₂, hΔ₁₂⟩ := replicate_eq_cons_of_ne hΔ h_ncut
+    obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ_e⟩ := splitReplicate hΔ₁₂
     subst hΔ₁ hΔ₂
     match i, j with
     | 0, 0 => omega -- contradiction for hij : 0 + 0 = n + 1
     | 0, j + 1 =>
-      simp only [cons_n, Nat.zero_add] at h₁ ℰ₁ hij hΔ ih
+      simp only [Multiset.replicate_zero, zero_add] at h₁ ℰ₁ hij hΔ ih
       rw [hΓ₂, hΓ_e, Multiset.add_cons, add_left_comm]
       refine Imp_L (m := m) _ _ h₁ ℰ₁ ?_
       rw [← Multiset.add_cons]
       rw [← hij] at h_mu
-      refine ih h_doi h_mk h_mu cons_n_cons 𝒟 ℰ₂ ?_
+      refine ih h_doi h_mk h_mu (Multiset.add_cons ..).symm 𝒟 ℰ₂ ?_
       cut_dec
     | i + 1, 0 => sorry
     | i + 1, j + 1 => sorry
@@ -149,7 +156,8 @@ def ℰ_commutative_left [DecidableEq M]
 -- =============================================================================
 
 def structural
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_struct : ℰ.ruleKind = .struct) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
@@ -157,15 +165,18 @@ def structural
   match ℰ with
   | .Weakening (𝒜 := φ) (Γ := Δ') hW ℰ' =>
     simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_cut; subst φ
-    have hΔ' : Δ' = cons_n n 𝒜 Γ₂ := (Multiset.cons_inj_right 𝒜).mp hΔ
+    rw [Multiset.replicate_succ, Multiset.cons_add] at hΔ
+    have hΔ' : Δ' = Multiset.replicate n 𝒜 + Γ₂ := (Multiset.cons_inj_right 𝒜).mp hΔ
     have h_mu' : n ∈ μ 𝒜.1 := by simp [hW] at h_mu ⊢; grind
     exact ih h_doi h_mk h_mu' hΔ' 𝒟 ℰ' (by cut_dec)
   | .Contraction (𝒜 := φ) (Γ := Δ') hC ℰ' =>
     simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_cut; subst φ
-    have hΔ' : Δ' = cons_n n 𝒜 Γ₂ := (Multiset.cons_inj_right 𝒜).mp hΔ
-    subst Δ'
+    rw [Multiset.replicate_succ, Multiset.cons_add] at hΔ
+    have hΔ' : Δ' = Multiset.replicate n 𝒜 + Γ₂ := (Multiset.cons_inj_right 𝒜).mp hΔ
+    have hΔ'' : 𝒜 ::ₘ 𝒜 ::ₘ Δ' = Multiset.replicate (n + 2) 𝒜 + Γ₂ := by
+      simp only [hΔ', Multiset.replicate_succ, Multiset.cons_add]
     have h_mu' : n + 2 ∈ μ 𝒜.1 := by rw [iff_two (by omega)]; exact hC
-    exact ih h_doi h_mk h_mu' rfl 𝒟 ℰ' (by cut_dec)
+    exact ih h_doi h_mk h_mu' hΔ'' 𝒟 ℰ' (by cut_dec)
 
 -- =============================================================================
 -- 6. Case 4: Principal (`n + 1`, right rule in `𝒟` × left rule on `𝒜` in `ℰ`)
@@ -175,7 +186,8 @@ def structural
 Case-splitting `ℰ` first and substituting `𝒜` from `h_cut` lets `cases 𝒟`
 prune mismatched right rules by dependent typing alone (no `OpKind` needed). -/
 def principal [DecidableEq M]
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1) (hΔ : Δ = cons_n (n + 1) 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate (n + 1) 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
@@ -202,7 +214,8 @@ def principal [DecidableEq M]
 
 def Multicut [DecidableEq M]
   {n : ℕ} {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ Δ : Multiset (MFormula M)}
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n ∈ μ 𝒜.1) (hΔ : Δ = cons_n n 𝒜 Γ₂)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n ∈ μ 𝒜.1)
+  (hΔ : Δ = Multiset.replicate n 𝒜 + Γ₂)
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞) :
   (Γ₁ + Γ₂) ⇒ 𝒞 :=
   match n with

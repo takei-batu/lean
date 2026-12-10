@@ -92,11 +92,11 @@ variable {n : ℕ} {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)
 #bench
 def principal_cases_flat [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) 𝒜 Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) 𝒜 + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = 𝒜.opKind := leftOpKind_of_actsOnCut h_E h_cut
   cases 𝒟 <;> try simp at h_D
   all_goals cases ℰ <;> try simp at h_E h_op
@@ -117,11 +117,11 @@ def principal_cases_flat [DecidableEq M]
 #bench
 def principal_cases_nested [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) 𝒜 Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) 𝒜 + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = 𝒜.opKind := leftOpKind_of_actsOnCut h_E h_cut
   cases 𝒟 with
   | Plus_R_1 _ =>
@@ -167,28 +167,28 @@ def principal_cases_nested [DecidableEq M]
 
 private def p_plus_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟' : Γ₁ ⇒ ⟨m, A⟩) (ℰ : cons_n (n + 1) ⟨m, A.Plus B⟩ Γ₂ ⇒ 𝒞)
+  (𝒟' : Γ₁ ⇒ ⟨m, A⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, A.Plus B⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, A.Plus B⟩)
   (ih : CutIH (.Plus_R_1 (B := B) 𝒟') ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, A.Plus B⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, A.Plus B⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .plus := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Plus_L (plus := _) (Γ := Δ) ℰ₁ ℰ₂ => sorry
 
 private def p_plus_2 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟' : Γ₁ ⇒ ⟨m, B⟩) (ℰ : cons_n (n + 1) ⟨m, A.Plus B⟩ Γ₂ ⇒ 𝒞)
+  (𝒟' : Γ₁ ⇒ ⟨m, B⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, A.Plus B⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, A.Plus B⟩)
   (ih : CutIH (.Plus_R_2 (A := A) 𝒟') ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, A.Plus B⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, A.Plus B⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .plus := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Plus_L (plus := _) (Γ := Δ) ℰ₁ ℰ₂ => sorry
 
 private def p_with {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟₁ : Γ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Γ₁ ⇒ ⟨m, B⟩) (ℰ : cons_n (n + 1) ⟨m, A.With B⟩ Γ₂ ⇒ 𝒞)
+  (𝒟₁ : Γ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Γ₁ ⇒ ⟨m, B⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, A.With B⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, A.With B⟩)
   (ih : CutIH (.With_R 𝒟₁ 𝒟₂) ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, A.With B⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, A.With B⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .with_ := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with
   | .With_L_1 (with_ := _) (Γ := Δ) ℰ' => sorry
@@ -197,54 +197,54 @@ private def p_with {m : M} [with_ : Allow (𝒪 m).with_] {A B : Formula m}
 private def p_tensor {m : M} [tensor : Allow (𝒪 m).tensor] {A B : Formula m}
   {Φ₁ Φ₂ : Multiset (MFormula M)}
   (h_doi : Φ₁ + Φ₂ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Φ₂ ⇒ ⟨m, B⟩) (ℰ : cons_n (n + 1) ⟨m, A.Tensor B⟩ Γ₂ ⇒ 𝒞)
+  (𝒟₁ : Φ₁ ⇒ ⟨m, A⟩) (𝒟₂ : Φ₂ ⇒ ⟨m, B⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, A.Tensor B⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, A.Tensor B⟩)
   (ih : CutIH (.Tensor_R Φ₁ Φ₂ 𝒟₁ 𝒟₂) ℰ) : (Φ₁ + Φ₂ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, A.Tensor B⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, A.Tensor B⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .tensor := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Tensor_L (tensor := _) (Γ := Δ) ℰ' => sorry
 
 private def p_one {m : M} [one : Allow (𝒪 m).one]
   (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (ℰ : cons_n (n + 1) ⟨m, Formula.One⟩ Γ₂ ⇒ 𝒞)
+  (ℰ : (Multiset.replicate (n + 1) ⟨m, Formula.One⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, Formula.One⟩)
   (ih : CutIH (.One_R (m := m)) ℰ) : (0 + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, Formula.One⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, Formula.One⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .one := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .One_L (one := _) (Γ := Δ) ℰ' => sorry
 
 -- Add `#bench` above `p_imp` to measure a single per-connective helper:
 private def p_imp [DecidableEq M] {m : M} [imp : Allow (𝒪 m).imp] {A B : Formula m}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟' : (⟨m, A⟩ ::ₘ Γ₁) ⇒ ⟨m, B⟩) (ℰ : cons_n (n + 1) ⟨m, A.Imp B⟩ Γ₂ ⇒ 𝒞)
+  (𝒟' : (⟨m, A⟩ ::ₘ Γ₁) ⇒ ⟨m, B⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, A.Imp B⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, A.Imp B⟩)
   (ih : CutIH (.Imp_R 𝒟') ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, A.Imp B⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, A.Imp B⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .imp := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Imp_L (imp := _) Φ₁ Φ₂ h₁ ℰ₁ ℰ₂ => sorry
 
 private def p_down {m l : M} [down : Allow (𝒪 m).down] {h : m ≤ l} {A : Formula l}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (h_side : Γ₁ ≥ₘ l) (𝒟' : Γ₁ ⇒ ⟨l, A⟩) (ℰ : cons_n (n + 1) ⟨m, Down h A⟩ Γ₂ ⇒ 𝒞)
+  (h_side : Γ₁ ≥ₘ l) (𝒟' : Γ₁ ⇒ ⟨l, A⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, Down h A⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, Down h A⟩)
   (ih : CutIH (.Down_R (h := h) h_side 𝒟') ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, Down h A⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, Down h A⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .down := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Down_L (down := _) (Γ := Δ) ℰ' => sorry
 
 private def p_up {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l}
   (h_doi : Γ₁ ≥ₘ m) (h_mk : m ≥ 𝒞.1) (h_mu : n + 1 ∈ μ m)
-  (𝒟' : Γ₁ ⇒ ⟨l, A⟩) (ℰ : cons_n (n + 1) ⟨m, Up h A⟩ Γ₂ ⇒ 𝒞)
+  (𝒟' : Γ₁ ⇒ ⟨l, A⟩) (ℰ : (Multiset.replicate (n + 1) ⟨m, Up h A⟩ + Γ₂) ⇒ 𝒞)
   (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut ⟨m, Up h A⟩)
   (ih : CutIH (.Up_R (h := h) 𝒟') ℰ) : (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) ⟨m, Up h A⟩ Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) ⟨m, Up h A⟩ + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = .up := leftOpKind_of_actsOnCut h_E h_cut
   match ℰ with | .Up_L (up := _) (Γ := Δ) h_side ℰ' => sorry
 
 #bench
 def principal_split [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
@@ -254,7 +254,7 @@ def principal_split [DecidableEq M]
   | .With_R (with_ := _) 𝒟₁ 𝒟₂ => exact p_with h_doi h_mk h_mu 𝒟₁ 𝒟₂ ℰ h_E h_cut ih
   | .Top_R (top := _) _ =>
     clear ih
-    generalize hΓ' : cons_n (n + 1) _ Γ₂ = Γ' at ℰ h_E h_cut
+    generalize hΓ' : Multiset.replicate (n + 1) _ + Γ₂ = Γ' at ℰ h_E h_cut
     have h_op := leftOpKind_of_actsOnCut h_E h_cut
     cases ℰ <;> simp at h_E h_op
   | .Tensor_R (tensor := _) Φ₁ Φ₂ 𝒟₁ 𝒟₂ => exact p_tensor h_doi h_mk h_mu 𝒟₁ 𝒟₂ ℰ h_E h_cut ih
@@ -270,10 +270,10 @@ def principal_split [DecidableEq M]
 #bench
 def multicut_direct [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) 𝒜 Γ₂ = Γ' at ℰ ih
+  generalize hΓ' : Multiset.replicate (n + 1) 𝒜 + Γ₂ = Γ' at ℰ ih
   match 𝒟, ℰ with
   -- 1. Identity (2 arms)
   | .Identity, _ => sorry
@@ -331,11 +331,11 @@ def multicut_direct [DecidableEq M]
 #bench
 def principal_two_stage [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) 𝒜 Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) 𝒜 + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = 𝒜.opKind := leftOpKind_of_actsOnCut h_E h_cut
   match 𝒟 with
   | .Plus_R_1 (m := m) (plus := _) (A := A) (B := B) 𝒟' =>
@@ -366,11 +366,11 @@ def principal_two_stage [DecidableEq M]
 #bench
 def principal_parallel [DecidableEq M]
   (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) (h_mu : n + 1 ∈ μ 𝒜.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞)
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞)
   (h_D : 𝒟.ruleKind = .right) (h_E : ℰ.ruleKind = .left) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  generalize hΓ' : cons_n (n + 1) 𝒜 Γ₂ = Γ' at ℰ h_E h_cut ih
+  generalize hΓ' : Multiset.replicate (n + 1) 𝒜 + Γ₂ = Γ' at ℰ h_E h_cut ih
   have h_op : ℰ.leftOpKind = 𝒜.opKind := leftOpKind_of_actsOnCut h_E h_cut
   match 𝒟, ℰ with
   | .Plus_R_1 (m := m) (plus := _) (A := A) (B := B) 𝒟',

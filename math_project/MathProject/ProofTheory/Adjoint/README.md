@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|---|
 | [Mode.lean](Mode.lean) | Mode structure & concrete model | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow`, `LNLMode` (`L ≤ U`) | Done |
 | [Formula.lean](Formula.lean) | Mode-indexed formulas & subformula order | `Formula`, `MFormula`, `decEq`, `DoI` (`≥ₘ`), `ToString`, `SubFormula` (`≺ᶠ`) | Done |
-| [Split.lean](Split.lean) | Constructive `Multiset` multiplicity & splitting | `cons_n`, `cons_n_eq_cons_of_ne`, `ConsNSplit`, `splitConsN` | Done |
+| [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate` | Done |
 | [ADJE.lean](ADJE.lean) | Sequent calculi, list extraction, structural WF | `Derivation` (`⇒`), `Derivation'` (`⇒ᶜᵘᵗ`), `⊢`, `⊢ᶜᵘᵗ`, `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `SubDerivation` (`≺ᴰ`) | Done |
 | [ADJE_example.lean](ADJE_example.lean) | Examples & computability checks | `LNLMode` derivations + `#eval` tests (`getList`) | Done |
 | [Basic_Multicut.lean](Basic_Multicut.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
@@ -68,10 +68,11 @@ flowchart LR
    - `Multiset` is a quotient (`Quot`) so `Quot.out` would break computability and `Multiset.induction` only targets `Prop`.
    - Zero-premise rules `Zero_L` and `Top_R` carry an explicit `(Γ : List (MFormula M))` witness, allowing `Derivation.getList` to reconstruct a concrete `List` representative of `Γ` purely structurally (`getList_eq`).
    - Generalized structural rules `Weakening'` / `Contraction'` take `List` and are invoked inside `Multicut` via `𝒟.getList` + `getList_eq 𝒟`.
-2. **Constructive context splitting (`Split.lean`)**
-   - Splitting `Φ₁ + Φ₂ = cons_n n 𝒜 Γ` in `Tensor_R` / `Imp_L` is computed directly via `Multiset.count` (`i := min n (Φ₁.count 𝒜)`, `j := n - i`, `Γ₁' := Φ₁ - cons_n i 𝒜 0`, `Γ₂' := Φ₂ - cons_n j 𝒜 0`) in `splitConsN`. Internal helper lemmas are `private` to keep downstream `simp` sets small.
+2. **Constructive context splitting with `Multiset.replicate` (`Split.lean`)**
+   - *Why `Multiset.replicate n 𝒜 + Γ` over custom `cons_n`*: A custom `cons_n` was originally used for definitional `rfl` on `0` and `n + 1` while `cons_n` was baked into `ℰ`'s type. Once `hΔ : Δ = ...` was decoupled, propositional `replicate_succ` + `cons_add` became negligible, and switching to `Multiset.replicate` cut `Split.lean` nearly in half (131 → 77 lines) by reusing Mathlib's `count_replicate`, `replicate_add`, `le_count_iff_replicate_le`, `sub_add_cancel`, `add_cons`, `mem_replicate`, and `ac_rfl` (while `n = 1` remains definitionally `𝒜 ::ₘ Γ` via `rfl`).
+   - Splitting `Φ₁ + Φ₂ = Multiset.replicate n 𝒜 + Γ` in `Tensor_R` / `Imp_L` is computed directly via `Multiset.count` (`i := min n (Φ₁.count 𝒜)`, `j := n - i`, `Γ₁' := Φ₁ - Multiset.replicate i 𝒜`, `Γ₂' := Φ₂ - Multiset.replicate j 𝒜`) in `splitReplicate`.
 3. **Decoupled `hΔ`, pure structural termination & module split (`Basic_Multicut.lean` / `Multicut.lean`)**
-   - `Multicut` and `CutIH` take `(ℰ : Δ ⇒ 𝒞)` and `(hΔ : Δ = cons_n n 𝒜 Γ₂)` instead of baking `cons_n` into `ℰ`'s index. This removes all `generalize` calls and `▸` casts when passing premises like `⟨m, B⟩ ::ₘ cons_n ... ⇒ 𝒞` to `ih` (simply pass `cons_n_cons` / `cons_n_cons₂`).
+   - `Multicut` and `CutIH` take `(hΔ : Δ = Multiset.replicate n 𝒜 + Γ₂)` before `(𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)` instead of baking `replicate` into `ℰ`'s index. This removes all `generalize` calls and `▸` casts when passing premises like `⟨m, B⟩ ::ₘ (Multiset.replicate ... + Φ₂) ⇒ 𝒞` to `ih` (simply pass `(Multiset.add_cons ..).symm`).
    - Terminates on `(𝒜, ⟨Γ₁, 𝒜, 𝒟⟩, ⟨Δ, 𝒞, ℰ⟩)` under `≺ᶜᵘᵗ := Prod.Lex SubFormula (Prod.Lex SubDerivation SubDerivation)` — no `Derivation.size` / `Nat` measure; 1-step decreases are discharged by the `cut_dec` tactic macro.
    - `principal` case-splits `ℰ` first and substitutes `𝒜` from `h_cut`, so `cases 𝒟` prunes all mismatched right rules by dependent typing alone (no `OpKind` tag needed).
 4. **Constructive `Cut_Elimination` (`ADJE_theorem.lean`)**
@@ -90,7 +91,7 @@ Dependent `match` on 21-constructor inductives generates large auxiliary matcher
 | 3 | `principal_split` | 50,462 | 2,008 ms | Per-connective helpers + 1-stage `match 𝒟` |
 | 4 | `multicut_direct` | 141,726 | 5,290 ms | Direct exhaustive `match 𝒟, ℰ` (42 arms, `G3ip`-style) |
 | 5 | `principal_two_stage` | 267,135 | 12,310 ms | 2-stage `match 𝒟` → `match ℰ` (exceeds default 200k limit) |
-| 6 | `principal_parallel` | ~1,333,699 | — | Parallel `match 𝒟, ℰ` (21×21 matcher before pruning) |
+| 6 | `principal_parallel` | 1,418,457 | 68,357 ms | Parallel `match 𝒟, ℰ` (21×21 matcher before pruning) |
 
 Toggle individual benchmarks in [Benchmark_Multicut.lean](Benchmark_Multicut.lean) by switching `#bench` ↔ `#skip`.
 
@@ -111,11 +112,11 @@ Toggle individual benchmarks in [Benchmark_Multicut.lean](Benchmark_Multicut.lea
 ### `Multiset` & `Quot`
 - **Propositional commutativity**: `{a, b}` parses as `insert a {b}`; use `rw [Multiset.pair_comm]` or `change (a ::ₘ b ::ₘ 0) ⇒ _` before `rw [Multiset.cons_swap]`. (`#eval` erases `Quot.sound` casts cleanly; kernel `rfl` can get stuck on them.)
 - **Dependent elimination on `SubDerivation`**: Direct `cases h` on `h : y ≺ᴰ ⟨Γ, 𝒞, 𝒟⟩` fails due to `Quot` unification; factor via `subDerivation_mem_premises : x ≺ᴰ y → x ∈ y.premises`.
-- **Matching on `ℰ` over `cons_n`**: Direct `match ℰ` on `ℰ : cons_n (n + 1) 𝒜 Γ₂ ⇒ 𝒞` fails due to `Quot` dependent elimination; decoupling into `(ℰ : Δ ⇒ 𝒞)` and `(hΔ : Δ = cons_n n 𝒜 Γ₂)` avoids both `generalize` and `▸` casts.
+- **Matching on `ℰ` over `Multiset.replicate`**: Direct `match ℰ` on `ℰ : (Multiset.replicate (n + 1) 𝒜 + Γ₂) ⇒ 𝒞` fails due to `Quot` dependent elimination; decoupling into `(hΔ : Δ = Multiset.replicate n 𝒜 + Γ₂)` and `(ℰ : Δ ⇒ 𝒞)` avoids both `generalize` and `▸` casts.
 
 ### `Multicut` & `CutIH`
 - **`subst` direction**: Given `h_cut : φ = 𝒜`, run `subst φ` (not `subst h_cut`) so `𝒜` is preserved instead of becoming `φ` or `𝒜✝`.
-- **Inferring `n'` in `CutIH`**: Lean does not reverse-unify `cons_n ?n' 𝒜 Γ₂` against `𝒜 ::ₘ 𝒜 ::ₘ cons_n n 𝒜 Γ₂`; pass `have h_mu' : n + 2 ∈ μ 𝒜.1 := ...` upfront or specify `(n' := n + 2)`.
+- **Inferring `n'` in `CutIH`**: Pass `have h_mu' : n + 2 ∈ μ 𝒜.1 := ...` upfront or specify `(n' := n + 2)`.
 
 </details>
 
