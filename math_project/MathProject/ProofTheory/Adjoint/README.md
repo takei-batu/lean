@@ -21,7 +21,8 @@ flowchart LR
     Theorem["ADJE_theorem.lean"]
   end
 
-  subgraph Aux["Examples & Benchmarks"]
+  subgraph Aux["Models, Examples & Benchmarks"]
+    LNL["LNL.lean"]
     Example["ADJE_example.lean"]
     Bench["Benchmark_Multicut.lean"]
   end
@@ -33,13 +34,16 @@ flowchart LR
   ADJE --> Basic
   Basic --> Multicut
   Multicut --> Theorem
+  Mode -.-> LNL
+  LNL -.-> Example
   ADJE -.-> Example
   Basic -.-> Bench
 ```
 
 | File | Role | Key Exports | Status |
 |---|---|---|---|
-| [Mode.lean](Mode.lean) | Mode structure & concrete model | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow`, `LNLMode` (`L ≤ U`) | Done |
+| [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
+| [LNL.lean](LNL.lean) | Concrete LNL mode model | `LNLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
 | [Formula.lean](Formula.lean) | Mode-indexed formulas & subformula order | `Formula`, `MFormula`, `decEq`, `DoI` (`≥ₘ`), `ToString`, `SubFormula` (`≺ᶠ`) | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate` | Done |
 | [ADJE.lean](ADJE.lean) | Sequent calculi, list extraction, structural WF | `Derivation` (`⇒`), `Derivation'` (`⇒ᶜᵘᵗ`), `⊢`, `⊢ᶜᵘᵗ`, `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `SubDerivation` (`≺ᴰ`) | Done |

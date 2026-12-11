@@ -1,4 +1,4 @@
-import AdjointLogic.ADJE
+import AI_SANDBOX.AdjointLogic2.ADJE
 
 /-!
 # The declaration of independence is an invariant of ADJᴱ
@@ -42,12 +42,15 @@ inductive DerivI (cutOK idOK : Bool) : Ctx M → (k : M) → Prp k → Prop
   | plusL {Ψ : Ctx M} {m k : M} {A B : Prp m} {C : Prp k} (wf : (⟨m, A ⊕ₐ B⟩ ::ₘ Ψ) ≥ₘ k) :
       DerivI cutOK idOK (⟨m, A⟩ ::ₘ Ψ) k C → DerivI cutOK idOK (⟨m, B⟩ ::ₘ Ψ) k C →
       DerivI cutOK idOK (⟨m, A ⊕ₐ B⟩ ::ₘ Ψ) k C
+  | zeroL {Ψ : Ctx M} {m k : M} {C : Prp k} (wf : (⟨m, 𝟎⟩ ::ₘ Ψ) ≥ₘ k) :
+      DerivI cutOK idOK (⟨m, 𝟎⟩ ::ₘ Ψ) k C
   | ampR {Ψ : Ctx M} {m : M} {A B : Prp m} (wf : Ψ ≥ₘ m) :
       DerivI cutOK idOK Ψ m A → DerivI cutOK idOK Ψ m B → DerivI cutOK idOK Ψ m (A &ₐ B)
   | ampL₁ {Ψ : Ctx M} {m k : M} {A B : Prp m} {C : Prp k} (wf : (⟨m, A &ₐ B⟩ ::ₘ Ψ) ≥ₘ k) :
       DerivI cutOK idOK (⟨m, A⟩ ::ₘ Ψ) k C → DerivI cutOK idOK (⟨m, A &ₐ B⟩ ::ₘ Ψ) k C
   | ampL₂ {Ψ : Ctx M} {m k : M} {A B : Prp m} {C : Prp k} (wf : (⟨m, A &ₐ B⟩ ::ₘ Ψ) ≥ₘ k) :
       DerivI cutOK idOK (⟨m, B⟩ ::ₘ Ψ) k C → DerivI cutOK idOK (⟨m, A &ₐ B⟩ ::ₘ Ψ) k C
+  | topR {Ψ : Ctx M} {m : M} (wf : Ψ ≥ₘ m) : DerivI cutOK idOK Ψ m ⊤ₐ
   | tensorR {Ψ₁ Ψ₂ : Ctx M} {m : M} {A B : Prp m} (wf : (Ψ₁ + Ψ₂) ≥ₘ m) :
       DerivI cutOK idOK Ψ₁ m A → DerivI cutOK idOK Ψ₂ m B →
       DerivI cutOK idOK (Ψ₁ + Ψ₂) m (A ⊗ B)
@@ -91,9 +94,11 @@ theorem DerivI.toDeriv (d : DerivI c i Ψ k C) : Deriv c i Ψ k C := by
   | plusR₁ _ _ ih => exact .plusR₁ ih
   | plusR₂ _ _ ih => exact .plusR₂ ih
   | plusL _ _ _ ih₁ ih₂ => exact .plusL ih₁ ih₂
+  | zeroL _ => exact .zeroL
   | ampR _ _ _ ih₁ ih₂ => exact .ampR ih₁ ih₂
   | ampL₁ _ _ ih => exact .ampL₁ ih
   | ampL₂ _ _ ih => exact .ampL₂ ih
+  | topR _ => exact .topR
   | tensorR _ _ _ ih₁ ih₂ => exact .tensorR ih₁ ih₂
   | tensorL _ _ ih => exact .tensorL ih
   | lolliR _ _ ih => exact .lolliR ih
@@ -122,9 +127,11 @@ theorem Deriv.toDerivI (d : Deriv c i Ψ k C) (wf : Ψ ≥ₘ k) : DerivI c i Ψ
   | plusR₁ _ ih => exact .plusR₁ wf (ih wf)
   | plusR₂ _ ih => exact .plusR₂ wf (ih wf)
   | plusL _ _ ih₁ ih₂ => exact .plusL wf (ih₁ (by simp_all)) (ih₂ (by simp_all))
+  | zeroL => exact .zeroL wf
   | ampR _ _ ih₁ ih₂ => exact .ampR wf (ih₁ wf) (ih₂ wf)
   | ampL₁ _ ih => exact .ampL₁ wf (ih (by simp_all))
   | ampL₂ _ ih => exact .ampL₂ wf (ih (by simp_all))
+  | topR => exact .topR wf
   | tensorR _ _ ih₁ ih₂ =>
     simp only [Ctx.atLeast_add] at wf
     exact .tensorR (by simp [wf]) (ih₁ wf.1) (ih₂ wf.2)

@@ -1,4 +1,4 @@
-import AI_SANDBOX.AdjointLogic.ADJE
+import AI_SANDBOX.AdjointLogic1.ADJE
 
 /-!
 # Examples (Section 2.1 of the thesis)

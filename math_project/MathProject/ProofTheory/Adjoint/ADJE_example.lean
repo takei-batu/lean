@@ -1,4 +1,7 @@
 import MathProject.ProofTheory.Adjoint.ADJE
+import MathProject.ProofTheory.Adjoint.LNL
+
+/-! example of ADJE -/
 
 open scoped Multiset
 
@@ -28,12 +31,12 @@ example (A B : Formula L) : {⟨L, A.Tensor B⟩} ⇒ ⟨L, B.Tensor A⟩ := by
 example (A B : Formula L) : {⟨L, A⟩, ⟨L, A.Imp B⟩} ⇒ ⟨L, B⟩ := by
   rw [Multiset.pair_comm]
   refine Imp_L (m := L) {⟨L, A⟩} 0 ?_ ?_ ?_
-  · intro x hx; simp at hx; rw [hx]
+  · intro x hx; simp only [mem_singleton] at hx; rw [hx]
   · apply Identity
   · apply Identity
 
 /-- `⊢ A ⊸ B ⊸ (A ⊗ B)` -/
-example (A B : Formula L) : (0 : Multiset (MFormula LNLMode)) ⇒ ⟨L, A.Imp (B.Imp (A.Tensor B))⟩ := by
+example (A B : Formula L) : 0 ⇒ ⟨L, A.Imp (B.Imp (A.Tensor B))⟩ := by
   apply Imp_R; apply Imp_R
   rw [Multiset.cons_swap]
   refine Tensor_R (m := L) {⟨L, A⟩} {⟨L, B⟩} ?_ ?_
@@ -62,7 +65,7 @@ example (A : Formula U) (B : Formula L) : {⟨U, A⟩, ⟨L, B⟩} ⇒ ⟨L, B�
 example (A : Formula U) : {⟨L, Down L_le_U A⟩} ⇒ ⟨L, Down L_le_U A⟩ := by
   apply Down_L
   apply Down_R
-  · intro x hx; simp at hx; rw [hx]
+  · intro x hx; simp only [cons_zero, mem_singleton] at hx; rw [hx]
   · apply Identity
 
 -- =============================================================================
@@ -72,6 +75,30 @@ example (A : Formula U) : {⟨L, Down L_le_U A⟩} ⇒ ⟨L, Down L_le_U A⟩ :=
 private def pL : Formula L := .Atom "p"
 private def qL : Formula L := .Atom "q"
 private def rL : Formula L := .Atom "r"
+private def impL : Formula L := pL.Imp qL
+
+#eval pL
+#eval impL
+#eval pL.Imp qL = qL.Imp pL
+
+private def exPlusN : Formula L := .Plus_n [pL, qL, rL]
+#eval exPlusN
+
+private def exWithN : Formula L := .With_n [pL, qL, rL]
+#eval exWithN
+
+private def testCount {m : LNLMode} (φ : Formula m) : Nat :=
+  match φ with
+  | .Atom (atom := _) _ | .One (one := _) | .Zero (zero := _) | .Top (top := _) => 1
+  | .Imp (imp := _) A B | .Tensor (tensor := _) A B
+  | .Plus (plus := _) A B | .With (with_ := _) A B => testCount A + testCount B + 1
+  | .Up (up := _) _ A | .Down (down := _) _ A => testCount A + 1
+termination_by (⟨m, φ⟩ : MFormula LNLMode)
+decreasing_by
+  all_goals constructor
+
+#eval testCount impL
+#eval testCount exPlusN
 
 /-- `↑r, p ⊗ (q ⊕ r) ⊢ ((p ⊗ q) ⊕ (p ⊗ r)) & ⊤` -/
 private def ex_dist_top :

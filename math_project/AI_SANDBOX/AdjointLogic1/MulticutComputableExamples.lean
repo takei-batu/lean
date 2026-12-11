@@ -1,5 +1,5 @@
-import AI_SANDBOX.AdjointLogic.MulticutComputable
-import AI_SANDBOX.AdjointLogic.Examples
+import AI_SANDBOX.AdjointLogic1.MulticutComputable
+import AI_SANDBOX.AdjointLogic1.Examples
 
 /-!
 # Running cut elimination

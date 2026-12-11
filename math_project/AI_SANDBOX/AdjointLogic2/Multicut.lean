@@ -1,4 +1,4 @@
-import AI_SANDBOX.AdjointLogic.ADJE
+import AI_SANDBOX.AdjointLogic2.ADJE
 
 /-!
 # Admissibility of multicut in ADJᴱ (Theorem 1) and cut elimination (Theorem 2)
@@ -181,6 +181,7 @@ inductive LeftPrem : {m : M} → Prp m → Ctx M → (k : M) → Prp k → Prop
   | one {m k : M} {C : Prp k} {Ψ : Ctx M} : (Ψ ⊩ᴱ C) → LeftPrem (𝟏 : Prp m) Ψ k C
   | plus {m k : M} {A B : Prp m} {C : Prp k} {Ψ : Ctx M} :
       (⟨m, A⟩ ::ₘ Ψ ⊩ᴱ C) → (⟨m, B⟩ ::ₘ Ψ ⊩ᴱ C) → LeftPrem (A ⊕ₐ B) Ψ k C
+  | zero {m k : M} {C : Prp k} {Ψ : Ctx M} : LeftPrem (𝟎 : Prp m) Ψ k C
   | amp₁ {m k : M} {A B : Prp m} {C : Prp k} {Ψ : Ctx M} :
       (⟨m, A⟩ ::ₘ Ψ ⊩ᴱ C) → LeftPrem (A &ₐ B) Ψ k C
   | amp₂ {m k : M} {A B : Prp m} {C : Prp k} {Ψ : Ctx M} :
@@ -266,6 +267,12 @@ theorem cutE {Ψ₁ : Ctx M} {m : M} {A : Prp m} (hΨ₁ : Ψ₁ ≥ₘ m) (D : 
         (fun h => mem_μ_of_le hμ h (by omega)) (fun _ => hk)
       exact absorb (i := n') hΨ₁ (zero_or_C hμ (by omega))
         (hprin _ _ _ hk (.plus (F₁.cast (by ctx_eq)) (F₂.cast (by ctx_eq))))
+  | @zeroL Ψ m' k' C' =>
+    intro n Ψ₂ heq _ _ hk
+    rcases cons_eq_rep_add heq with ⟨Ψ₂', rfl, _⟩ | ⟨hx, _⟩
+    · exact Deriv.cast (Ψ := ⟨m', 𝟎⟩ ::ₘ (Ψ₁ + Ψ₂')) (by ctx_eq) .zeroL
+    · cases hx
+      exact hprin _ _ _ hk .zero
   | ampR _ _ ih₁ ih₂ =>
     intro n Ψ₂ heq hn hμ hk
     exact .ampR (ih₁ heq hn hμ hk) (ih₂ heq hn hμ hk)
@@ -289,6 +296,9 @@ theorem cutE {Ψ₁ : Ctx M} {m : M} {A : Prp m} (hΨ₁ : Ψ₁ ≥ₘ m) (D : 
         (fun h => mem_μ_of_le hμ h (by omega)) (fun _ => hk)
       exact absorb (i := n') hΨ₁ (zero_or_C hμ (by omega))
         (hprin _ _ _ hk (.amp₂ (F.cast (by ctx_eq))))
+  | topR =>
+    intro _ _ _ _ _ _
+    exact .topR
   | @tensorR Φ₁ Φ₂ m' B B' E₁ E₂ ih₁ ih₂ =>
     intro n Ψ₂ heq hn hμ hk
     obtain ⟨i, j, Δ₁, Δ₂, rfl, rfl, rfl, rfl⟩ := add_eq_rep_add heq
@@ -396,7 +406,9 @@ def Prp.size : {m : M} → Prp m → ℕ
   | _, .tensor A B => A.size + B.size + 1
   | _, .one => 1
   | _, .plus A B => A.size + B.size + 1
+  | _, .zero => 1
   | _, .amp A B => A.size + B.size + 1
+  | _, .top => 1
   | _, .up _ A => A.size + 1
   | _, .down _ A => A.size + 1
 
@@ -440,6 +452,9 @@ theorem stepD {Ψ₁ : Ctx M} {m : M} {A : Prp m} (D : Ψ₁ ⊩ᴱ A) :
     have X₂ := ih₂ ihA (by simpa using hΨ₁) hμ hk E
     exact Deriv.cast (Ψ := ⟨_, B ⊕ₐ B'⟩ ::ₘ (Ψ + Ψ₂)) (by ctx_eq)
       (.plusL (X₁.cast (by ctx_eq)) (X₂.cast (by ctx_eq)))
+  | @zeroL Ψ m' k' A' =>
+    intro _ _ n Ψ₂ k C _ _ _
+    exact Deriv.cast (Ψ := ⟨m', 𝟎⟩ ::ₘ (Ψ + Ψ₂)) (by ctx_eq) .zeroL
   | @ampL₁ Ψ m' k' B B' A' D₁ ih =>
     intro ihA hΨ₁ n Ψ₂ k C hμ hk E
     have X := ih ihA (by simpa using hΨ₁) hμ hk E
@@ -495,6 +510,12 @@ theorem stepD {Ψ₁ : Ctx M} {m : M} {A : Prp m} (D : Ψ₁ ⊩ᴱ A) :
     cases hL with
     | amp₁ F => exact (ihA B (by simp only [Prp.size]; omega)).cut1 hΨ₁ hk' D₁ F
     | amp₂ F => exact (ihA B' (by simp only [Prp.size]; omega)).cut1 hΨ₁ hk' D₂ F
+  | topR =>
+    intro _ hΨ₁ n Ψ₂ k C hμ hk E
+    refine cutE' hΨ₁ .topR ?_ hμ hk E
+    -- there is no left rule for `⊤`
+    intro Ψ' k' C' _ hL
+    cases hL
   | @tensorR Φ₁ Φ₂ m' B B' D₁ D₂ _ _ =>
     intro ihA hΨ₁ n Ψ₂ k C hμ hk E
     refine cutE' hΨ₁ (.tensorR D₁ D₂) ?_ hμ hk E

@@ -1,4 +1,4 @@
-import AI_SANDBOX.AdjointLogic.Basic
+import AI_SANDBOX.AdjointLogic1.Basic
 
 /-!
 # ADJᴱ: adjoint logic with explicit structural rules (Figure 2.1)

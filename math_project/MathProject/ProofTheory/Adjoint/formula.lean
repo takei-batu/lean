@@ -252,38 +252,3 @@ instance instWFSubFormula : WellFoundedRelation (MFormula M) where
   wf := wf_subFormula
 
 end Formula
-
-/- test -/
-section Test
-
-open LNLMode
-
-private def pL : Formula L := .Atom "p"
-private def qL : Formula L := .Atom "q"
-private def rL : Formula L := .Atom "r"
-private def impL : Formula L := pL.Imp qL
-
-#eval pL
-#eval impL
-#eval pL.Imp qL = qL.Imp pL
-
-private def A : Formula L := .Plus_n [pL, qL, rL]
-#eval A
-
-private def B : Formula L := .With_n [pL, qL, rL]
-#eval B
-
-private def testCount {m : LNLMode} (φ : Formula m) : Nat :=
-  match φ with
-  | .Atom (atom := _) _ | .One (one := _) | .Zero (zero := _) | .Top (top := _) => 1
-  | .Imp (imp := _) A B | .Tensor (tensor := _) A B
-  | .Plus (plus := _) A B | .With (with_ := _) A B => testCount A + testCount B + 1
-  | .Up (up := _) _ A | .Down (down := _) _ A => testCount A + 1
-termination_by (⟨m, φ⟩ : MFormula LNLMode)
-decreasing_by
-  all_goals constructor
-
-#eval testCount impL
-#eval testCount A
-
-end Test
