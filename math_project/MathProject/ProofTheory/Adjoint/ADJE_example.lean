@@ -1,4 +1,4 @@
-import MathProject.ProofTheory.Adjoint.ADJE
+import MathProject.ProofTheory.Adjoint.ADJE_theorem
 import MathProject.ProofTheory.Adjoint.LNL
 
 /-! example of ADJE -/
@@ -146,3 +146,59 @@ private def ex_top_unit :
 -- [p : L]
 
 end Test
+
+-- =============================================================================
+-- Cut & Cut Elimination Examples (`Derivation'`, `cut_free`, `Cut_Elimination`)
+-- =============================================================================
+
+section CutTest
+
+open Multiset Formula LNLMode Derivation'
+
+/-- Linear cut on `p ⊕ q`: `p ⊢ p ⊕ q` and `p ⊕ q ⊢ q ⊕ p` give `p ⊢ q ⊕ p`. -/
+private def ex_cut_plus :
+  ({⟨L, pL⟩} : Multiset (MFormula LNLMode)) ⇒ᶜᵘᵗ ⟨L, qL.Plus pL⟩ := by
+  rw [← Multiset.add_zero ({⟨L, pL⟩} : Multiset (MFormula LNLMode))]
+  refine Cut (𝒜 := ⟨L, pL.Plus qL⟩) (𝒞 := ⟨L, qL.Plus pL⟩) {⟨L, pL⟩} 0 ?_ le_rfl ?_ ?_
+  · intro x _; cases x.1 <;> trivial
+  · exact Plus_R_1 Identity
+  · exact Plus_L (Plus_R_2 Identity) (Plus_R_1 Identity)
+
+#eval (cut_free ex_cut_plus).getList
+-- [p : L]
+
+/-- Linear cut on `p ⊗ q`: `p, q ⊢ p ⊗ q` and `p ⊗ q ⊢ q ⊗ p` give `p, q ⊢ q ⊗ p`. -/
+private def ex_cut_tensor :
+  ({⟨L, pL⟩, ⟨L, qL⟩} : Multiset (MFormula LNLMode)) ⇒ᶜᵘᵗ ⟨L, qL.Tensor pL⟩ := by
+  rw [← Multiset.add_zero ({⟨L, pL⟩, ⟨L, qL⟩} : Multiset (MFormula LNLMode))]
+  refine Cut (𝒜 := ⟨L, pL.Tensor qL⟩) (𝒞 := ⟨L, qL.Tensor pL⟩) {⟨L, pL⟩, ⟨L, qL⟩} 0 ?_ le_rfl ?_ ?_
+  · intro x _; cases x.1 <;> trivial
+  · exact Tensor_R (m := L) {⟨L, pL⟩} {⟨L, qL⟩} Identity Identity
+  · apply Tensor_L
+    rw [Multiset.cons_swap]
+    exact Tensor_R (m := L) {⟨L, qL⟩} {⟨L, pL⟩} Identity Identity
+
+#eval (cut_free ex_cut_tensor).getList
+-- [q : L, p : L]
+
+/-- Shift cut on `↑(p ⊸ p) : U` with `Contraction` (exercises `Multicut` at `n = 2`
+and `splitReplicate` on `Tensor_R`): `⊢ (p ⊸ p) ⊗ (p ⊸ p)`. -/
+private def ex_cut_shift :
+  (0 : Multiset (MFormula LNLMode)) ⇒ᶜᵘᵗ ⟨L, (pL.Imp pL).Tensor (pL.Imp pL)⟩ := by
+  rw [← Multiset.add_zero (0 : Multiset _)]
+  refine Cut (𝒜 := ⟨U, Up L_le_U (pL.Imp pL)⟩) 0 0 ?_ L_le_U ?_ ?_
+  · intro x hx; exact absurd hx (notMem_zero x)
+  · exact Up_R (Imp_R Identity)
+  · refine Contraction (𝒜 := ⟨U, Up L_le_U (pL.Imp pL)⟩) (by dsimp; decide) ?_
+    refine Tensor_R (m := L) {⟨U, Up L_le_U (pL.Imp pL)⟩} {⟨U, Up L_le_U (pL.Imp pL)⟩} ?_ ?_
+    · exact Up_L le_rfl Identity
+    · exact Up_L le_rfl Identity
+
+#eval (cut_free ex_cut_shift).getList
+-- []
+
+/-- Cut-free provability via `Cut_Elimination`: `p ⊢ q ⊕ p`. -/
+example : ({⟨L, pL⟩} : Multiset (MFormula LNLMode)) ⊢ ⟨L, qL.Plus pL⟩ :=
+  Cut_Elimination.mpr ⟨ex_cut_plus⟩
+
+end CutTest

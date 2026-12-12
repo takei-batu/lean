@@ -143,6 +143,16 @@ def Weakening' {𝒞 : MFormula M} {Γ : Multiset (MFormula M)}
     apply Weakening h𝒜_weak
     exact ih hΓ'_weak 𝒟
 
+/-- Weakening by a `Multiset` context `Γ₁` witnessed by `𝒟 : Γ₁ ⇒ 𝒜`. -/
+def Weakening_ctx [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hW : 𝖶 ∈ σ 𝒜.1) (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Γ₂ ⇒ 𝒞) :
+  (Γ₁ + Γ₂) ⇒ 𝒞 := by
+  have h_eq : (𝒟.getList : Multiset (MFormula M)) = Γ₁ := getList_eq 𝒟
+  have h : ∀ x ∈ 𝒟.getList, 𝖶 ∈ σ x.1 := fun x hx =>
+    σ.monotone (h_doi x (h_eq ▸ Multiset.mem_coe.mpr hx)) hW
+  rw [← h_eq]
+  exact Weakening' 𝒟.getList h ℰ
+
 /-- Admissibility of generalized Contraction over `Multiset`. -/
 def Contraction' {𝒞 : MFormula M} {Γ₂ : Multiset (MFormula M)}
   (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖢 ∈ σ x.1)
@@ -157,6 +167,17 @@ def Contraction' {𝒞 : MFormula M} {Γ₂ : Multiset (MFormula M)}
     apply Contraction h𝒜_cont
     simp only [Multiset.coe_add, ← Multiset.add_cons] at 𝒟 ⊢
     exact ih hΓ'_cont 𝒟
+
+/-- Contraction of a duplicated `Multiset` context `Γ₁` witnessed by `𝒟 : Γ₁ ⇒ 𝒜`. -/
+def Contraction_ctx [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hC : 𝖢 ∈ σ 𝒜.1) (𝒟 : Γ₁ ⇒ 𝒜)
+  (ℰ : ((Γ₁ + Γ₁) + Γ₂) ⇒ 𝒞) :
+  (Γ₁ + Γ₂) ⇒ 𝒞 := by
+  have h_eq : (𝒟.getList : Multiset (MFormula M)) = Γ₁ := getList_eq 𝒟
+  have h : ∀ x ∈ 𝒟.getList, 𝖢 ∈ σ x.1 := fun x hx =>
+    σ.monotone (h_doi x (h_eq ▸ Multiset.mem_coe.mpr hx)) hC
+  rw [← h_eq] at ℰ ⊢
+  exact Contraction' 𝒟.getList h ℰ
 
 end Derivation
 
