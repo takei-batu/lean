@@ -119,8 +119,8 @@ variable {Γ : Multiset (MFormula M)} {𝒞 : MFormula M}
 /-- Admissibility of single cut (special case of `Multicut` at `n = 1`). -/
 def Cut [DecidableEq M]
   {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1)
-  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (𝒜 ::ₘ Γ₂) ⇒ 𝒞) :
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (𝒜 ::ₘ Γ₂) ⇒ 𝒞)
+  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) :
   (Γ₁ + Γ₂) ⇒ 𝒞 :=
   Multicut (n := 1) h_doi h_mk mu_one rfl 𝒟 ℰ
 
@@ -176,7 +176,7 @@ def cut_free [DecidableEq M] {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} :
   | .Down_R (down := hd) side 𝒟 => .Down_R (down := hd) side (cut_free 𝒟)
   | .Up_L (up := hu) side 𝒟 => .Up_L (up := hu) side (cut_free 𝒟)
   | .Up_R (up := hu) 𝒟 => .Up_R (up := hu) (cut_free 𝒟)
-  | .Cut _ _ h_doi h_mk 𝒟 ℰ => Cut h_doi h_mk (cut_free 𝒟) (cut_free ℰ)
+  | .Cut _ _ h_doi h_mk 𝒟 ℰ => Cut (cut_free 𝒟) (cut_free ℰ) h_doi h_mk
 
 set_option linter.unusedDecidableInType false in
 /-- Cut Elimination for ADJE (`Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`).

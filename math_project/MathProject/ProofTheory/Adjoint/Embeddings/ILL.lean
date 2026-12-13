@@ -1,31 +1,31 @@
 import MathProject.ProofTheory.Adjoint.Mode
 
 /-!
-# Linear / Non-Linear Mode (`LNLMode`)
+# Intuitionistic Linear Logic Mode (`ILLMode`)
 
 Concrete two-mode instance with `L ≤ U`:
 - `L`: Linear mode (`σ L = ∅`, all connectives except `up`)
-- `U`: Unrestricted / Non-linear mode (`σ U = {𝖶, 𝖢}`, only `up`)
+- `U`: Unrestricted / Exponential mode (`σ U = {𝖶, 𝖢}`, only `up`, yielding `!A = ↓↑A`)
 -/
 
-inductive LNLMode where
-  | L : LNLMode
-  | U : LNLMode
+inductive ILLMode where
+  | L : ILLMode
+  | U : ILLMode
 deriving DecidableEq, Repr
 
-namespace LNLMode
+namespace ILLMode
 
-def LNLOrder : LNLMode → LNLMode → Prop := fun m k =>
+def ILLOrder : ILLMode → ILLMode → Prop := fun m k =>
   match m, k with
   | L, L => True
   | L, U => True
   | U, L => False
   | U, U => True
 
-instance : LE LNLMode where
-  le := LNLOrder
+instance : LE ILLMode where
+  le := ILLOrder
 
-instance : Preorder LNLMode where
+instance : Preorder ILLMode where
   le_refl := by
     intro x
     cases x <;> trivial
@@ -33,9 +33,9 @@ instance : Preorder LNLMode where
     intro a b c hab hbc
     cases a <;> cases b <;> cases c <;> trivial
 
-lemma L_le_U : LNLMode.L ≤ LNLMode.U := by trivial
+lemma L_le_U : ILLMode.L ≤ ILLMode.U := by trivial
 
-instance : HasSigma LNLMode where
+instance : HasSigma ILLMode where
   sigma := {
     toFun
     | .L => ∅
@@ -49,7 +49,7 @@ instance : HasSigma LNLMode where
       · exact Finset.Subset.refl {𝖶, 𝖢}
   }
 
-instance : HasOperator LNLMode where
+instance : HasOperator ILLMode where
   operator := fun m =>
   match m with
   | .L => {
@@ -65,17 +65,17 @@ instance : HasOperator LNLMode where
     }
   | .U => { up := true }
 
-instance : ToString LNLMode where
+instance : ToString ILLMode where
   toString
   | .L => "L"
   | .U => "U"
 
-end LNLMode
+end ILLMode
 
 /- test -/
 section Test
 
-open LNLMode StLabel
+open ILLMode StLabel
 
 #eval 𝖶
 
@@ -87,7 +87,7 @@ open LNLMode StLabel
 #eval 𝖶 ∈ σ U
 #eval 𝖢 ∈ σ U
 
-example : σ L ⊆ σ U := σ.monotone LNLMode.L_le_U
+example : σ L ⊆ σ U := σ.monotone ILLMode.L_le_U
 
 example {M : Type} [Preorder M] [HasSigma M] {m k : M} (h : m ≤ k) :
   σ m ⊆ σ k :=

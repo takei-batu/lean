@@ -58,8 +58,8 @@ flowchart TD
   end
 
   subgraph Emb_dir["Layer 3: Embeddings/ & Benchmark/"]
-    LNL["Embeddings/LNL.lean"]
-    LNL_Ex["Embeddings/LNL_example.lean"]
+    ILL["Embeddings/ILL.lean"]
+    ILL_Ex["Embeddings/ILL_example.lean"]
     Bench["Benchmark/"]
   end
 
@@ -80,9 +80,9 @@ flowchart TD
   ADJI -.-> Focal
   ADJF -.-> Focal
 
-  Mode --> LNL
-  LNL --> LNL_Ex
-  ADJE_Thm --> LNL_Ex
+  Mode --> ILL
+  ILL --> ILL_Ex
+  ADJE_Thm --> ILL_Ex
   ADJE_MDefs --> Bench
 ```
 
@@ -90,7 +90,7 @@ flowchart TD
 - **Layer 0 (`Core`)**: `Mode.lean` (pure mode algebra), `Formula.lean` (`Formula`, `MFormula`, `MDoI`, `SubFormula`), and `Split.lean` (`Multiset.replicate` splitting) are shared across all calculi and models.
 - **Layer 1 (`ADJE/`, `ADJI/`, `ADJF/`)**: Calculi are strictly independent and **never import each other**. Internal metatheorems (e.g., Cut Elimination, Identity Expansion, Subformula Property) stay inside their own calculus directory.
 - **Layer 2 (Cross-calculus bridges)**: Soundness & Completeness between calculi (`ADJE ↔ ADJI`, Focalization) live above Layer 1 so the dependency graph stays strictly acyclic.
-- **Layer 3 (`Embeddings/`, `Benchmark/`)**: Concrete mode models (`Embeddings/LNL.lean`, etc.) depend only on `Mode.lean`; examples and logic embeddings import whichever calculus they target.
+- **Layer 3 (`Embeddings/`, `Benchmark/`)**: Concrete mode models (`Embeddings/ILL.lean`, etc.) depend only on `Mode.lean`; examples and logic embeddings import whichever calculus they target.
 
 ### File Overview
 
@@ -104,8 +104,8 @@ flowchart TD
 | [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`, 556 lines) | **Done** |
 | [ADJE/Theorems.lean](ADJE/Theorems.lean) | Main metatheorems for ADJE | `DoI_Preservation`, `Cut`, `cut_with`, `cut_free`, `Cut_Elimination`, `atomic_id`, `expand_id`, `Identity_Expansion`, `≼ᶠ`, `≼ᴰᴱ`/`≼ᴰ`, `Subformula_Property` | **Done** |
 | [ADJI/ADJI.lean](ADJI/ADJI.lean) | Implicit structural calculus (`ADJI`) | — | WIP |
-| [Embeddings/LNL.lean](Embeddings/LNL.lean) | Concrete LNL mode model | `LNLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
-| [Embeddings/LNL_example.lean](Embeddings/LNL_example.lean) | LNL examples & computability checks | `LNLMode` derivations, cut examples + `#eval` tests (`getList`, `cut_free`) | Done |
+| [Embeddings/ILL.lean](Embeddings/ILL.lean) | Concrete ILL mode model (`!A := ↓↑A`) | `ILLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
+| [Embeddings/ILL_example.lean](Embeddings/ILL_example.lean) | ILL examples, `!` properties & computability checks | `ILLMode` derivations, cut examples, `#eval` tests (`getList`, `cut_free`), `bang` (`!`) rules & Seely iso | Done |
 | [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) | Isolated `cases` vs `match` benchmark | 6 strategies (single / sequential / parallel, `#bench` / `#skip`) | Reference |
 | [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) | Full `Multicut` (`match` on 8 lemmas) | Per-declaration `#bench` baseline | Reference |
 | [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) | Full `Multicut` (`cases`/`case` throughout) | Per-declaration `#bench` comparison | Reference |
@@ -144,7 +144,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 - [ ] Focalization Soundness & Completeness
 
 ### `Embeddings/` (Models & Logic Embeddings — Stretch)
-- [x] LNL mode structure ([Embeddings/LNL.lean](Embeddings/LNL.lean)) & `#eval` derivation / cut-elimination examples ([Embeddings/LNL_example.lean](Embeddings/LNL_example.lean))
+- [x] ILL mode structure ([Embeddings/ILL.lean](Embeddings/ILL.lean)) & `#eval` derivation / cut-elimination / `!` (`bang`) examples ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean))
 - [ ] Formal Soundness & Completeness embeddings of concrete logics (e.g., LNL, intuitionistic / linear / S4 / substructural logics)
 
 ---
@@ -223,6 +223,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ### `Allow` & Syntax
 - **Early `Allow` synthesis (`outParam`)**: Pass `(m := L)` explicitly when explicit args appear before `m` is unified (`Tensor_R`, `Imp_L`, `Zero_L`, `Top_R`). When multiple `Allow` hypotheses are in scope, pass named instances (e.g., `.Zero (zero := zero)`).
+- **Side-condition order & eager `le_rfl` unification**: Passing polymorphic `le_rfl` before derivation arguments eagerly unifies `?l := ?𝒞.1` or `?𝒜 := ?𝒞` (e.g., `apply Up_L le_rfl` fails — use `apply Up_L` then `exact le_rfl`). Placing main derivations before side conditions (as in `ADJE.Cut 𝒟 ℰ h_doi h_mk`, and planned for `ADJI/`) eliminates this issue.
 - **`Allow` inside `match` patterns**: Bind as a named wildcard or variable: `| .Plus_L (plus := _) ... =>` (or `(plus := h)` when passing it to the RHS, as in `cut_with`/`cut_free`).
 - **`Top` / `Zero` dot notation**: Collides with typeclasses `Top`/`Zero`; write `Formula.With .Top pL` / `Formula.Plus Zero pL`.
 - **Dual system notations (`namespace ADJE`)**: Explicit-system notations (`⇒ᴱ`, `⇒ᴱᶜᵘᵗ`, `⊢ᴱ`, `⊢ᴱᶜᵘᵗ`, `≺ᴰᴱ`, `≼ᴰᴱ`, `≺ᴱᶜᵘᵗ`) are global for cross-system proofs, while short notations (`⇒`, `⇒ᶜᵘᵗ`, `⊢`, `⊢ᶜᵘᵗ`, `≺ᴰ`, `≼ᴰ`, `≺ᶜᵘᵗ`) are `scoped` inside `ADJE` (`open scoped ADJE` or `open ADJE`).
