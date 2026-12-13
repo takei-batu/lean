@@ -1,9 +1,4 @@
-import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Multiset.ZeroCons
-import Mathlib.Data.Multiset.AddSub
-import MathProject.ProofTheory.Adjoint.Mode
-import MathProject.ProofTheory.Adjoint.Formula
-import MathProject.ProofTheory.Adjoint.ADJE
+import MathProject.ProofTheory.Adjoint.ADJE.Basic
 import MathProject.ProofTheory.Adjoint.Split
 
 /-!
@@ -12,6 +7,8 @@ import MathProject.ProofTheory.Adjoint.Split
 Data structures, multiplicity predicates (`μ`), rule/formula classification tags,
 lexicographic termination order (`≺ᶜᵘᵗ`), and the induction hypothesis `CutIH`.
 -/
+
+namespace ADJE
 
 open Formula Derivation Multiset
 
@@ -27,7 +24,7 @@ variable [HasSigma M] {n : ℕ}
 def mu (m : M) : Set ℕ :=
   {n : ℕ | (n = 0 ∧ 𝖶 ∈ σ m) ∨ n = 1 ∨ (n ≥ 2 ∧ 𝖢 ∈ σ m)}
 
-notation "μ" => mu
+scoped notation "μ" => mu
 
 lemma iff_zero (m : M) : 0 ∈ μ m ↔ 𝖶 ∈ σ m := by simp
 
@@ -130,7 +127,8 @@ abbrev Derivation.actsOnCut (ℰ : Γ ⇒ 𝒞) (𝒜 : MFormula M) : Prop :=
 -- 2. Lexicographic Order (`≺ᶜᵘᵗ`) and Induction Hypothesis (`CutIH`)
 -- =============================================================================
 
-infix:50 " ≺ᶜᵘᵗ " => Prod.Lex SubFormula (Prod.Lex SubDerivation SubDerivation)
+infix:50 " ≺ᴱᶜᵘᵗ " => Prod.Lex Formula.SubFormula (Prod.Lex SubDerivation SubDerivation)
+scoped infix:50 " ≺ᶜᵘᵗ " => Prod.Lex Formula.SubFormula (Prod.Lex SubDerivation SubDerivation)
 
 /-- `ih (n' := n') (φ := φ) h_doi' h_mk' h_mu' hΔ' 𝒟' ℰ' h_lt : (Γ₁' + Γ₂') ⇒ 𝒞'`
 
@@ -157,8 +155,10 @@ abbrev CutIH {Δ : Multiset (MFormula M)} (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 
 
 /-- Close a 1-step `≺ᶜᵘᵗ` termination goal
 (subformula, left subderivation, or right subderivation). -/
-macro "cut_dec" : tactic => `(tactic|
+scoped macro "cut_dec" : tactic => `(tactic|
   first
   | (apply Prod.Lex.left; constructor; done)
   | (apply Prod.Lex.right; apply Prod.Lex.left; constructor; done)
   | (apply Prod.Lex.right; apply Prod.Lex.right; constructor; done))
+
+end ADJE

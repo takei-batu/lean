@@ -1,9 +1,6 @@
 import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Multiset.ZeroCons
-import Mathlib.Data.Multiset.AddSub
 import Mathlib.Data.Multiset.Replicate
 import Mathlib.Algebra.Order.Group.Multiset
-import MathProject.ProofTheory.Adjoint.Mode
 import MathProject.ProofTheory.Adjoint.Formula
 
 /-!

@@ -11,7 +11,18 @@
         "::m": "::ₘ",
         "<f": "≺ᶠ",
         "<D": "≺ᴰ",
+        "<DE": "≺ᴰᴱ",
+        "<DI": "≺ᴰᴵ",
+        "<DF": "≺ᴰꟳ",
         "<cut": "≺ᶜᵘᵗ",
+        "<Ecut": "≺ᴱᶜᵘᵗ",
+        "<Icut": "≺ᴵᶜᵘᵗ",
+        "adje": "⇒ᴱ",
+        "ADJE": "⊢ᴱ",
+        "adji": "⇒ᴵ",
+        "ADJI": "⊢ᴵ",
+        "adjf": "⇒ꟳ",
+        "ADJF": "⊢ꟳ",
     },
     "claudeCode.enableReopenClosedSessionShortcut": false
 }

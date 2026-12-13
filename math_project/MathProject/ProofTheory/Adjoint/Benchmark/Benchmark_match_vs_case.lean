@@ -1,5 +1,5 @@
 import Lean.Elab.Command
-import MathProject.ProofTheory.Adjoint.Basic_Multicut
+import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
 
 /-!
 # Heartbeat & Time Benchmarks: `cases` vs `match` (Single / Sequential / Parallel)
@@ -16,6 +16,7 @@ Compares 6 strategies for splitting ADJE derivations (all bodies `exact ()`):
 Toggle any benchmark by switching `#bench` ↔ `#skip`.
 -/
 
+open ADJE
 open Formula Derivation
 
 section LocalOpKind
@@ -41,7 +42,7 @@ private def MFormula.opKind : MFormula M → OpKind
 | ⟨_, .Down (down := _) _ _⟩ => .down
 
 @[simp]
-private def Derivation.leftOpKind : (Γ ⇒ 𝒞) → OpKind
+private def ADJE.Derivation.leftOpKind : (Γ ⇒ 𝒞) → OpKind
 | .Plus_L (plus := _) _ _ => .plus
 | .Zero_L (zero := _) _ => .zero
 | .With_L_1 (with_ := _) _ | .With_L_2 (with_ := _) _ => .with_

@@ -33,7 +33,7 @@ instance : Preorder LNLMode where
     intro a b c hab hbc
     cases a <;> cases b <;> cases c <;> trivial
 
-theorem L_le_U : LNLMode.L ≤ LNLMode.U := by trivial
+lemma L_le_U : LNLMode.L ≤ LNLMode.U := by trivial
 
 instance : HasSigma LNLMode where
   sigma := {

@@ -1,4 +1,3 @@
-import Mathlib.Order.Defs.PartialOrder
 import MathProject.ProofTheory.Adjoint.Mode
 
 /-!
@@ -22,9 +21,8 @@ inductive Formula : M → Type where
 /- tuple Formula and Mode -/
 abbrev MFormula (M : Type) [Preorder M] [HasOperator M] := Σ m : M, Formula m
 
-open List
-open Formula
 namespace Formula
+open List Multiset Formula
 
 variable {M : Type} [Preorder M] [HasOperator M]
 
@@ -162,32 +160,14 @@ instance [ToString M] : ToString (MFormula M) where
 --   rw[hideMode]
 --   sorry
 
-/- declaration of independence -/
-abbrev DoI (Γ : List (MFormula M)) (k : M) : Prop := ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k
+/-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k`. -/
+abbrev MDoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
+  ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k
 
-/- using Γ ≥ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k -/
-infix:50 " ≥ₘ " => DoI
-
-theorem DoI.cons {m 𝒜} {Γ : List (MFormula M)} : 𝒜 :: Γ ≥ₘ m → Γ ≥ₘ m := by
-  intro h x hx
-  exact h x (mem_cons_of_mem 𝒜 hx)
-
-theorem DoI.append {m : M} {Γ Γ' : List (MFormula M)} :
-  Γ ++ Γ' ≥ₘ m ↔ Γ ≥ₘ m ∧ Γ' ≥ₘ m := by
-  constructor
-  · intro h
-    constructor
-    all_goals
-    intro x hx
-    exact h x (by grind)
-  · intro ⟨h, h'⟩ x hx
-    simp only [mem_append] at hx
-    rcases hx with left | right
-    · exact h x (by assumption)
-    · exact h' x (by assumption)
+infix:50 " ≥ₘ " => MDoI
 
 
-theorem Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} :
+lemma Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} :
   A.Imp B = C.Imp D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -196,7 +176,7 @@ theorem Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} 
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem Tensor_eq {m : M} [Allow (𝒪 m).tensor] {A B : Formula m} {C D : Formula m} :
+lemma Tensor_eq {m : M} [Allow (𝒪 m).tensor] {A B : Formula m} {C D : Formula m} :
   A.Tensor B = C.Tensor D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -205,7 +185,7 @@ theorem Tensor_eq {m : M} [Allow (𝒪 m).tensor] {A B : Formula m} {C D : Formu
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem Plus_eq {m : M} [Allow (𝒪 m).plus] {A B : Formula m} {C D : Formula m} :
+lemma Plus_eq {m : M} [Allow (𝒪 m).plus] {A B : Formula m} {C D : Formula m} :
   A.Plus B = C.Plus D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -214,7 +194,7 @@ theorem Plus_eq {m : M} [Allow (𝒪 m).plus] {A B : Formula m} {C D : Formula m
   · intro ⟨hA, hB⟩
     rw[hA, hB]
 
-theorem With_eq {m : M} [Allow (𝒪 m).with_] {A B : Formula m} {C D : Formula m} :
+lemma With_eq {m : M} [Allow (𝒪 m).with_] {A B : Formula m} {C D : Formula m} :
   A.With B = C.With D ↔ A = C ∧ B = D := by
   constructor
   · intro h
@@ -238,17 +218,22 @@ inductive SubFormula {M : Type} [Preorder M] [HasOperator M] : MFormula M → MF
 infix:50 "≺ᶠ" => SubFormula
 
 /-- Every formula is accessible under `SubFormula`. -/
-theorem acc_subFormula {m : M} (φ : Formula m) :
+lemma acc_subFormula {m : M} (φ : Formula m) :
   Acc (SubFormula (M := M)) ⟨m, φ⟩ := by
   induction φ <;> refine ⟨_, fun _ h => ?_⟩ <;> cases h <;> assumption
 
 /-- `SubFormula` is well-founded on `MFormula M`. -/
-theorem wf_subFormula : WellFounded (SubFormula (M := M)) :=
+lemma wf_subFormula : WellFounded (SubFormula (M := M)) :=
   ⟨fun ⟨_, φ⟩ => acc_subFormula φ⟩
 
 /-- Register `SubFormula` as the `WellFoundedRelation` for `MFormula M` (`termination_by`). -/
 instance instWFSubFormula : WellFoundedRelation (MFormula M) where
   rel := SubFormula
   wf := wf_subFormula
+
+@[simp]
+def isAtomic {m : M} : Formula m → Prop
+  | .Atom (atom := _) _ => True
+  | _ => False
 
 end Formula

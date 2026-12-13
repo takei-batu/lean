@@ -1,8 +1,9 @@
-import MathProject.ProofTheory.Adjoint.ADJE_theorem
-import MathProject.ProofTheory.Adjoint.LNL
+import MathProject.ProofTheory.Adjoint.ADJE.Theorems
+import MathProject.ProofTheory.Adjoint.Embeddings.LNL
 
 /-! example of ADJE -/
 
+open ADJE
 open scoped Multiset
 
 section Test

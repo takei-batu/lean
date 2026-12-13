@@ -1,8 +1,10 @@
-import MathProject.ProofTheory.Adjoint.Basic_Multicut
+import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
 
 /-!
 # Admissibility of Multicut in ADJE
 -/
+
+namespace ADJE
 
 open Formula Derivation Multiset
 
@@ -550,3 +552,5 @@ def Multicut [DecidableEq M]
         ℰ_commutative_left h_doi h_mk h_mu hΔ 𝒟 ℰ hE hAct ih
 termination_by (𝒜, (⟨Γ₁, 𝒜, 𝒟⟩ : MDerivation M), (⟨Δ, 𝒞, ℰ⟩ : MDerivation M))
 decreasing_by exact h_dec
+
+end ADJE

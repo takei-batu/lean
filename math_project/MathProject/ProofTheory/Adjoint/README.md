@@ -1,63 +1,119 @@
-# Adjoint Logic (`ADJE`) — Lean 4 Formalization
+# Adjoint Logic — Lean 4 Formalization
 
-Constructive (`Type`-valued, `#eval`-computable, `Classical.choice`-free, `sorry`-free) formalization of **`Multiset`-based ADJE** with mode-dependent operators (`𝒪`), structural rules (`σ`), Admissibility of Multicut (Theorem 3.1.1), and Cut Elimination (`Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`).
+Constructive (`Type`-valued, `#eval`-computable, `Classical.choice`-free, `sorry`-free) Lean 4 formalization of **Adjoint Logic** over `Multiset` contexts with mode-dependent operators (`𝒪`) and structural rules (`σ`).
+
+Currently complete for **`ADJE`** (explicit structural rules): Admissibility of Multicut (Theorem 3.1.1), Cut Elimination (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴱᶜᵘᵗ 𝒞`), Identity Expansion (Theorem 3), and the Subformula Property — with **`ADJI`**, **`ADJF`**, and **logic embeddings** on the roadmap.
 
 ---
 
-## 1. Architecture & Progress
+## Table of Contents
+
+- [1. Architecture and Dependencies](#1-architecture-and-dependencies)
+  - [Module Dependency Graph](#module-dependency-graph)
+  - [File Overview](#file-overview)
+  - [Multicut Structure](#multicut-structure)
+- [2. Roadmap](#2-roadmap)
+- [3. Key Design Decisions](#3-key-design-decisions)
+- [4. Pattern-Matching Benchmarks](#4-pattern-matching-benchmarks)
+  - [4a. Isolated Cases vs Match](#4a-isolated-cases-vs-match)
+  - [4b. Full Multicut Proof](#4b-full-multicut-proof)
+- [5. Lean 4 Pitfalls and Workarounds](#5-lean-4-pitfalls-and-workarounds)
+- [6. Conventions and VS Code Unicode Input](#6-conventions-and-vs-code-unicode-input)
+
+---
+
+## 1. Architecture and Dependencies
+
+### Module Dependency Graph
+
+Solid arrows (`-->`) denote current actual `import`s; dashed arrows (`-.->`) denote planned dependencies.
 
 ```mermaid
-flowchart LR
-  subgraph Core["Core"]
+flowchart TD
+  subgraph Core["Layer 0: Core (Shared)"]
     Mode["Mode.lean"]
     Formula["Formula.lean"]
     Split["Split.lean"]
-    ADJE["ADJE.lean"]
   end
 
-  subgraph Metatheory["Metatheory"]
-    Basic["Basic_Multicut.lean"]
-    Multicut["Multicut.lean"]
-    Theorem["ADJE_theorem.lean"]
+  subgraph ADJE_dir["Layer 1: ADJE/ (Explicit Structural Rules)"]
+    ADJE_Basic["ADJE/Basic.lean"]
+    ADJE_MDefs["ADJE/MulticutDefs.lean"]
+    ADJE_MC["ADJE/Multicut.lean"]
+    ADJE_Thm["ADJE/Theorems.lean"]
   end
 
-  subgraph Aux["Models, Examples & Benchmarks"]
-    LNL["LNL.lean"]
-    Example["ADJE_example.lean"]
+  subgraph ADJI_dir["Layer 1: ADJI/ (Implicit)"]
+    ADJI["ADJI/ADJI.lean (WIP)"]
+  end
+
+  subgraph ADJF_dir["Layer 1: ADJF/ (Focused)"]
+    ADJF["ADJF/ (Planned)"]
+  end
+
+  subgraph Equiv_dir["Layer 2: Cross-Calculus Bridges (Planned)"]
+    Equiv_EI["ADJE ↔ ADJI"]
+    Focal["Focalization"]
+  end
+
+  subgraph Emb_dir["Layer 3: Embeddings/ & Benchmark/"]
+    LNL["Embeddings/LNL.lean"]
+    LNL_Ex["Embeddings/LNL_example.lean"]
     Bench["Benchmark/"]
   end
 
   Mode --> Formula
   Formula --> Split
-  Formula --> ADJE
-  Split --> Basic
-  ADJE --> Basic
-  Basic --> Multicut
-  Multicut --> Theorem
-  Mode -.-> LNL
-  LNL -.-> Example
-  Theorem -.-> Example
-  Basic -.-> Bench
+
+  Formula --> ADJE_Basic
+  ADJE_Basic --> ADJE_MDefs
+  Split --> ADJE_MDefs
+  ADJE_MDefs --> ADJE_MC
+  ADJE_MC --> ADJE_Thm
+
+  Formula -.-> ADJI
+  Formula -.-> ADJF
+
+  ADJE_Basic -.-> Equiv_EI
+  ADJI -.-> Equiv_EI
+  ADJI -.-> Focal
+  ADJF -.-> Focal
+
+  Mode --> LNL
+  LNL --> LNL_Ex
+  ADJE_Thm --> LNL_Ex
+  ADJE_MDefs --> Bench
 ```
+
+**Dependency rules:**
+- **Layer 0 (`Core`)**: `Mode.lean` (pure mode algebra), `Formula.lean` (`Formula`, `MFormula`, `MDoI`, `SubFormula`), and `Split.lean` (`Multiset.replicate` splitting) are shared across all calculi and models.
+- **Layer 1 (`ADJE/`, `ADJI/`, `ADJF/`)**: Calculi are strictly independent and **never import each other**. Internal metatheorems (e.g., Cut Elimination, Identity Expansion, Subformula Property) stay inside their own calculus directory.
+- **Layer 2 (Cross-calculus bridges)**: Soundness & Completeness between calculi (`ADJE ↔ ADJI`, Focalization) live above Layer 1 so the dependency graph stays strictly acyclic.
+- **Layer 3 (`Embeddings/`, `Benchmark/`)**: Concrete mode models (`Embeddings/LNL.lean`, etc.) depend only on `Mode.lean`; examples and logic embeddings import whichever calculus they target.
+
+### File Overview
 
 | File | Role | Key Exports | Status |
 |---|---|---|---|
 | [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
-| [LNL.lean](LNL.lean) | Concrete LNL mode model | `LNLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
-| [Formula.lean](Formula.lean) | Mode-indexed formulas & subformula order | `Formula`, `MFormula`, `decEq`, `DoI` (`≥ₘ`), `ToString`, `SubFormula` (`≺ᶠ`) | Done |
+| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI`, subformula order | `Formula`, `MFormula`, `decEq`, `MDoI` (`≥ₘ`), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate`, `coe_diff_replicate` | Done |
-| [ADJE.lean](ADJE.lean) | Sequent calculi, list extraction, structural WF | `Derivation` (`⇒`), `Derivation'` (`⇒ᶜᵘᵗ`), `⊢`, `⊢ᶜᵘᵗ`, `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_ctx`/`Contraction_ctx`, `SubDerivation` (`≺ᴰ`) | Done |
-| [ADJE_example.lean](ADJE_example.lean) | Examples & computability checks | `LNLMode` derivations, cut examples + `#eval` tests (`getList`, `cut_free`) | Done |
-| [Basic_Multicut.lean](Basic_Multicut.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
-| [Multicut.lean](Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`, 552 lines) | **Done** |
-| [ADJE_theorem.lean](ADJE_theorem.lean) | Cut Elimination theorem | `Cut`, `cut_with`, `cut_free`, `Cut_Elimination` (`Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`) | **Done** |
+| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `⊢ᴱ`/`⊢`, `⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`, `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_ctx`/`Contraction_ctx`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`) | Done |
+| [ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
+| [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`, 556 lines) | **Done** |
+| [ADJE/Theorems.lean](ADJE/Theorems.lean) | Main metatheorems for ADJE | `Cut`, `cut_with`, `cut_free`, `Cut_Elimination`, `atomic_id`, `expand_id`, `Identity_Expansion`, `≼ᶠ`, `≼ᴰᴱ`/`≼ᴰ`, `Subformula_Property` | **Done** |
+| [ADJI/ADJI.lean](ADJI/ADJI.lean) | Implicit structural calculus (`ADJI`) | — | WIP |
+| [Embeddings/LNL.lean](Embeddings/LNL.lean) | Concrete LNL mode model | `LNLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
+| [Embeddings/LNL_example.lean](Embeddings/LNL_example.lean) | LNL examples & computability checks | `LNLMode` derivations, cut examples + `#eval` tests (`getList`, `cut_free`) | Done |
 | [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) | Isolated `cases` vs `match` benchmark | 6 strategies (single / sequential / parallel, `#bench` / `#skip`) | Reference |
 | [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) | Full `Multicut` (`match` on 8 lemmas) | Per-declaration `#bench` baseline | Reference |
 | [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) | Full `Multicut` (`cases`/`case` throughout) | Per-declaration `#bench` comparison | Reference |
 
 *Archived prototypes (not imported): `wip/`, `wip2/`, `List+Perm/`.*
 
-### `Multicut.lean` Structure (All Cases Proved, 0 `sorry`)
+### Multicut Structure
+
+All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorry`s:
 
 - **`n = 0`**: `Weakening_ctx` (directly in `Multicut`)
 - **Identity (`n + 1`)**: `𝒟_identity`, `ℰ_identity`
@@ -66,40 +122,63 @@ flowchart LR
 - **Structural on `𝒜` (`n + 1`)**: `structural` (`Weakening` / `Contraction`)
 - **Principal (`n + 1`)**: `principal` dispatches `n = 0` → `principal_one` (9 pairs, `[DecidableEq M]`-free, no `splitReplicate`) and `n + 1` → `principal_contraction` (9 pairs, `hC`/`h_mu'` hoisted once)
 
-### Roadmap
+---
 
-- **Identity Expansion**: WIP
-- **ADJI** (Implicit structural rules): TBD (未定)
-- **ADJF** (Focused calculus): TBD (未定)
+## 2. Roadmap
+
+### Core & `ADJE/`
+- [x] Mode algebra (`Mode.lean`), mode-indexed formulas (`Formula.lean`), constructive `Multiset.replicate` splitting (`Split.lean`)
+- [x] `ADJE` sequent calculi (cut-free & with cut), `getList`, generalized `Weakening_ctx` / `Contraction_ctx`, `SubDerivation` WF ([ADJE/Basic.lean](ADJE/Basic.lean))
+- [x] Admissibility of Multicut — Theorem 3.1.1 ([ADJE/Multicut.lean](ADJE/Multicut.lean))
+- [x] Cut Elimination, Identity Expansion (Theorem 3), and Subformula Property ([ADJE/Theorems.lean](ADJE/Theorems.lean))
+- [x] Namespace isolation (`namespace ADJE`) & dual notations (`⇒ᴱ`/`⇒`, `⊢ᴱ`/`⊢`, `≺ᴰᴱ`/`≺ᴰ`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`)
+
+### `ADJI/` (Implicit Structural Rules)
+- [ ] `ADJI` sequent calculus definition (`namespace ADJI`, `⇒ᴵ`/`⇒`, `⊢ᴵ`/`⊢`)
+- [ ] Admissibility of Weakening and Contraction in `ADJI`
+- [ ] Soundness & Completeness between `ADJE` and `ADJI` (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴵ 𝒞`)
+
+### `ADJF/` (Focused Calculus — Stretch)
+- [ ] `ADJF` focused sequent calculus definition (`namespace ADJF`, `⇒ꟳ`/`⇒`, `⊢ꟳ`/`⊢`)
+- [ ] Focalization Soundness & Completeness
+
+### `Embeddings/` (Models & Logic Embeddings — Stretch)
+- [x] LNL mode structure ([Embeddings/LNL.lean](Embeddings/LNL.lean)) & `#eval` derivation / cut-elimination examples ([Embeddings/LNL_example.lean](Embeddings/LNL_example.lean))
+- [ ] Formal Soundness & Completeness embeddings of concrete logics (e.g., LNL, intuitionistic / linear / S4 / substructural logics)
 
 ---
 
-## 2. Key Design Decisions
+## 3. Key Design Decisions
 
-1. **Choice-free `Multiset` derivations (`ADJE.lean`)**
+1. **Choice-free `Multiset` derivations ([ADJE/Basic.lean](ADJE/Basic.lean))**
    - `Multiset` is a quotient (`Quot`) so `Quot.out` would break computability and `Multiset.induction` only targets `Prop`.
    - Zero-premise rules `Zero_L` and `Top_R` carry an explicit `(Γ : List (MFormula M))` witness, allowing `Derivation.getList` to reconstruct a concrete `List` representative of `Γ` purely structurally (`getList_eq`).
    - Generalized structural rules `Weakening'` / `Contraction'` operate on `List` and are wrapped as `Weakening_ctx` / `Contraction_ctx` over `Multiset` using `𝒟.getList` + `getList_eq 𝒟`.
-2. **Constructive context splitting with `Multiset.replicate` (`Split.lean`)**
+2. **Constructive context splitting with `Multiset.replicate` ([Split.lean](Split.lean))**
    - *Why `Multiset.replicate n 𝒜 + Γ` over custom `cons_n`*: Once `hΔ : Δ = ...` was decoupled from `ℰ`'s index, propositional `replicate_succ` + `cons_add` became negligible, and switching to `Multiset.replicate` cut `Split.lean` from 131 → 85 lines by reusing Mathlib's `count_replicate`, `replicate_add`, `le_count_iff_replicate_le`, `sub_add_cancel`, `add_cons`, and `ac_rfl` (while `n = 1` remains definitionally `𝒜 ::ₘ Γ` via `rfl`).
    - `splitReplicate` splits `Φ₁ + Φ₂ = replicate n 𝒜 + Γ` computably via `Multiset.count`, and `coe_diff_replicate` recovers `Γ` as `Δ'.diff (List.replicate n 𝒜)` in 0-premise rules (`Zero_L` / `Top_R`) without a custom `erase_n`.
-3. **Decoupled `hΔ`, structural termination & `cases`-only dispatch (`Basic_Multicut.lean` / `Multicut.lean`)**
+3. **Decoupled `hΔ`, structural termination & `cases`-only dispatch ([ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) / [ADJE/Multicut.lean](ADJE/Multicut.lean))**
    - `Multicut` and `CutIH` take `(hΔ : Δ = replicate n 𝒜 + Γ₂)` before `(𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)` instead of baking `replicate` into `ℰ`'s index, eliminating all `generalize` calls and `▸` casts.
-   - Terminates on `(𝒜, ⟨Γ₁, 𝒜, 𝒟⟩, ⟨Δ, 𝒞, ℰ⟩)` under `≺ᶜᵘᵗ := Prod.Lex SubFormula (Prod.Lex SubDerivation SubDerivation)` — no `Derivation.size` / `Nat` measure; 1-step decreases are closed by the `cut_dec` tactic macro.
+   - Terminates on `(𝒜, ⟨Γ₁, 𝒜, 𝒟⟩, ⟨Δ, 𝒞, ℰ⟩)` under `≺ᶜᵘᵗ := Prod.Lex Formula.SubFormula (Prod.Lex SubDerivation SubDerivation)` — no `Derivation.size` / `Nat` measure; 1-step decreases are closed by the `cut_dec` tactic macro.
    - `principal` splits into `principal_one` (`n = 0`, `Δ = 𝒜 ::ₘ Γ₂`) and `principal_contraction` (`n + 2` copies); both case-split `ℰ` first and substitute `𝒜` from `h_cut`, so `cases 𝒟` prunes all mismatched right rules by dependent typing alone (no `OpKind` tag needed).
    - Every `Derivation` elimination in `Multicut.lean` uses `cases`/`case` rather than `match`, allowing shared preambles (`rw [cons_add]`, `replicate_eq_cons_of_ne`, `subst 𝒜`) to be hoisted via `all_goals` and cutting file-wide heartbeats in half.
-4. **Constructive `Cut_Elimination` (`ADJE_theorem.lean`)**
+4. **Main metatheorems ([ADJE/Theorems.lean](ADJE/Theorems.lean)) & `theorem`/`lemma` convention**
    - `Cut_Elimination` keeps `[DecidableEq M]` (matching `cut_free` / `Multicut`) with `set_option linter.unusedDecidableInType false in` so the entire development stays free of `Classical.choice`.
+   - `Identity_Expansion` constructs `atomic_id : (A : Formula m) → ({⟨m, A⟩} ⇒ ⟨m, A⟩)` and lifts it to derivations via `expand_id`, proving `(expand_id 𝒟).isAtomic_Id` without `[DecidableEq M]`.
+   - `Subformula_Property` reuses `Formula.SubFormula` (`≺ᶠ`) and `SubDerivation` (`≺ᴰ`) directly via `Relation.ReflTransGen` (`≼ᶠ`, `≼ᴰ`) — one-step preservation (`subDerivation_subFormula`) + 4-line induction, with no extra inductive predicates.
+   - Across `Adjoint/`, only the main results (`Cut_Elimination`, `Identity_Expansion`, `Subformula_Property`) are declared `theorem`; all helper results are `lemma`.
+5. **Multi-calculus namespace & dual notation discipline**
+   - Each calculus lives in its own namespace (`namespace ADJE`, `namespace ADJI`, `namespace ADJF`) with global system-indexed notations (`⇒ᴱ`, `⊢ᴱ`, `≺ᴰᴱ`, `≺ᴱᶜᵘᵗ`) declared before `scoped` short notations (`⇒`, `⊢`, `≺ᴰ`, `≺ᶜᵘᵗ`), giving clean InfoView printing inside a calculus and zero collisions in cross-calculus proofs.
 
 ---
 
-## 3. Pattern-Matching Benchmarks (`Benchmark/`)
+## 4. Pattern-Matching Benchmarks
 
 Dependent `match` on the 21-constructor `Derivation` inductive generates large auxiliary matchers (`foo.match_k`) + splitters and runs generic `contradictionCore` on unreachable branches. Using `cases`/`case` applies `Derivation.casesOn` directly and prunes impossible branches via `ruleKind`, remaining identically computable while dramatically reducing heartbeats and elaboration time.
 
-### 3a. Isolated `cases` vs `match` ([Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean))
+### 4a. Isolated Cases vs Match
 
-Pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is kept `private` inside the benchmark only for `match_par` where simultaneous matching cannot `subst 𝒜` between `𝒟` and `ℰ`):
+Source: [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) — pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is kept `private` inside the benchmark only for `match_par` where simultaneous matching cannot `subst 𝒜` between `𝒟` and `ℰ`):
 
 | # | Strategy | Heartbeats | Wall Time | vs `cases` (hb) |
 |---|---|---:|---:|---:|
@@ -112,9 +191,9 @@ Pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is 
 
 Key takeaway: `match` costs **11×–12×** more heartbeats than `cases` for both 1-stage and 2-stage sequential splits, and **46×** for parallel 2-derivation splits — 2-stage `cases_par` (14,923 hb) is lighter than even 1-stage `match_single` (23,557 hb).
 
-### 3b. Full `Multicut` Proof: `match` vs `cases` ([v1](Benchmark/Benchmark_Multicut_v1.lean) vs [v2](Benchmark/Benchmark_Multicut_v2.lean))
+### 4b. Full Multicut Proof
 
-Converting the 8 `match`-based lemmas in the complete `Multicut` proof to `cases`/`case` (+ hoisting preambles with `all_goals`):
+Source: [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) (`match` on 8 lemmas) vs [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) (`cases`/`case` throughout + preamble hoisting with `all_goals`):
 
 | Lemma | `v1` (`match`) | `v2` (`cases`) | Speedup (hb) |
 |---|---:|---:|---:|
@@ -134,7 +213,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ---
 
-## 4. Lean 4 Pitfalls & Workarounds
+## 5. Lean 4 Pitfalls and Workarounds
 
 <details>
 <summary><strong>Click to expand</strong> (<code>Allow</code> / <code>Multiset</code> &amp; <code>Quot</code> / <code>Multicut</code> &amp; <code>cases</code>)</summary>
@@ -143,8 +222,8 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 - **Early `Allow` synthesis (`outParam`)**: Pass `(m := L)` explicitly when explicit args appear before `m` is unified (`Tensor_R`, `Imp_L`, `Zero_L`, `Top_R`). When multiple `Allow` hypotheses are in scope, pass named instances (e.g., `.Zero (zero := zero)`).
 - **`Allow` inside `match` patterns**: Bind as a named wildcard or variable: `| .Plus_L (plus := _) ... =>` (or `(plus := h)` when passing it to the RHS, as in `cut_with`/`cut_free`).
 - **`Top` / `Zero` dot notation**: Collides with typeclasses `Top`/`Zero`; write `Formula.With .Top pL` / `Formula.Plus Zero pL`.
-- **Overloaded `≥ₘ`**: Defined for both `List` (`DoI`) and `Multiset` (`MDoI`); annotate `{Γ₁ Γ₂ : Multiset (MFormula M)}` when ambiguous.
-- **Section `variable`s in recursion**: Section `variable`s are fixed across recursive calls; declare varying indices (`{n}`, `{Γ}`, `{𝒞}`, etc.) directly on recursive `def`s (`Multicut`, `cut_with`, `cut_free`).
+- **Dual system notations (`namespace ADJE`)**: Explicit-system notations (`⇒ᴱ`, `⇒ᴱᶜᵘᵗ`, `⊢ᴱ`, `⊢ᴱᶜᵘᵗ`, `≺ᴰᴱ`, `≼ᴰᴱ`, `≺ᴱᶜᵘᵗ`) are global for cross-system proofs, while short notations (`⇒`, `⇒ᶜᵘᵗ`, `⊢`, `⊢ᶜᵘᵗ`, `≺ᴰ`, `≼ᴰ`, `≺ᶜᵘᵗ`) are `scoped` inside `ADJE` (`open scoped ADJE` or `open ADJE`).
+- **Section `variable`s in recursion**: Section `variable`s are fixed across recursive calls; declare varying indices (`{n}`, `{Γ}`, `{𝒞}`, etc.) directly on recursive `def`s (`Multicut`, `cut_with`, `cut_free`, `expand_id`).
 
 ### `Multiset` & `Quot`
 - **Propositional commutativity**: `{a, b}` parses as `insert a {b}`; use `rw [Multiset.pair_comm]` or `change (a ::ₘ b ::ₘ 0) ⇒ _` before `rw [Multiset.cons_swap]`. (`#eval` erases `Quot.sound` casts cleanly; kernel `rfl` can get stuck on them.)
@@ -162,7 +241,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ---
 
-## 5. Conventions & VS Code Unicode Input
+## 6. Conventions and VS Code Unicode Input
 
 **Naming**: `A, B : Formula m` (`principal`) · `α, β : Formula l` (commutative) · `𝒜, ℬ, 𝒞, φ : MFormula M` · `𝒟, ℰ : Derivation` · `Γ, Δ, Φ : Multiset (MFormula M)`.
 
@@ -170,8 +249,11 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 |---|---|---|---|
 | `𝖶`, `𝖢` | `StLabel.W`, `StLabel.C` | `\weak`, `\cont` | Custom |
 | `≥ₘ`, `::ₘ` | Mode independence, `Multiset.cons` | `\>=m`, `\::m` | Custom |
-| `≺ᶠ`, `≺ᴰ`, `≺ᶜᵘᵗ` | `SubFormula`, `SubDerivation`, cut order | `\<f`, `\<D`, `\<cut` | Custom |
-| `⇒`, `⇒ᶜᵘᵗ`, `⊢`, `⊢ᶜᵘᵗ` | Derivations & provability (cut-free / with cut) | `\=>`, `\|-` (+ `^cut`) | Built-in |
+| `≺ᶠ`, `≺ᴰ`, `≺ᴰᴱ` (`≺ᴰᴵ`, `≺ᴰꟳ`) | `SubFormula`, `SubDerivation` (scoped / system-indexed) | `\<f`, `\<D`, `\<DE` (`\<DI`, `\<DF`) | Custom |
+| `≺ᶜᵘᵗ`, `≺ᴱᶜᵘᵗ` (`≺ᴵᶜᵘᵗ`) | Cut termination order (scoped / system-indexed) | `\<cut`, `\<Ecut` (`\<Icut`) | Custom |
+| `⇒ᴱ`, `⊢ᴱ` (`⇒ᴵ`, `⊢ᴵ`, `⇒ꟳ`, `⊢ꟳ`) | System-indexed derivations & provability | `\adje`, `\ADJE` (`\adji`, `\ADJI`, `\adjf`, `\ADJF`) | Custom |
+| `≼ᶠ`, `≼ᴰ`, `≼ᴰᴱ` | `ReflTransGen` of `SubFormula` / `SubDerivation` | `\preceq` + `\^f` / `\^D` / `\^DE` | Built-in |
+| `⇒`, `⇒ᶜᵘᵗ`, `⊢`, `⊢ᶜᵘᵗ` | Scoped derivations & provability (`⇒ᴱᶜᵘᵗ`, `⊢ᴱᶜᵘᵗ` via `+ \^cut`) | `\=>`, `\|-` (+ `\^cut`) | Built-in |
 | `𝒜, ℬ, 𝒞` / `𝒟, ℰ` / `𝒪, σ` | Formulas / Derivations / Maps | `\McA`..`\McE`, `\McO`, `\sigma` | Built-in |
 | `⊸, ⊗, ⊕, ⊤, ↑, ↓` | Linear/Adjoint connectives & shifts | `\multimap`, `\ox`, `\o+`, `\top`, `\u`, `\d` | Built-in |
 
@@ -187,7 +269,18 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
     "::m": "::ₘ",
     "<f": "≺ᶠ",
     "<D": "≺ᴰ",
-    "<cut": "≺ᶜᵘᵗ"
+    "<DE": "≺ᴰᴱ",
+    "<DI": "≺ᴰᴵ",
+    "<DF": "≺ᴰꟳ",
+    "<cut": "≺ᶜᵘᵗ",
+    "<Ecut": "≺ᴱᶜᵘᵗ",
+    "<Icut": "≺ᴵᶜᵘᵗ",
+    "adje": "⇒ᴱ",
+    "ADJE": "⊢ᴱ",
+    "adji": "⇒ᴵ",
+    "ADJI": "⊢ᴵ",
+    "adjf": "⇒ꟳ",
+    "ADJF": "⊢ꟳ"
   }
 }
 ```

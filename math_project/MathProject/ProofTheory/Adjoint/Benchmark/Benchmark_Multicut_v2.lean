@@ -1,5 +1,5 @@
 import Lean.Elab.Command
-import MathProject.ProofTheory.Adjoint.Basic_Multicut
+import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
 
 /-!
 # Admissibility of Multicut in ADJE (Benchmark v3: `cases`/`case`)
@@ -23,6 +23,7 @@ local elab "#bench " cmd:command : command => do
 /-- Skip a benchmark declaration without commenting it out. -/
 local elab "#skip " _cmd:command : command => pure ()
 
+open ADJE
 open Formula Derivation Multiset
 
 variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
