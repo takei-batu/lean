@@ -64,16 +64,22 @@ def splitReplicate [DecidableEq M] {n : ℕ} (h : Φ₁ + Φ₂ = replicate n �
     add_eq := hij
     eq_left := eqL
     eq_right := eqR
-    eq_ctx := (add_right_inj (replicate n 𝒜)).mp <| calc
-      replicate n 𝒜 + Γ = Φ₁ + Φ₂ := h.symm
-      _ = (replicate i 𝒜 + (Φ₁ - replicate i 𝒜)) +
-          (replicate j 𝒜 + (Φ₂ - replicate j 𝒜)) :=
-        congrArg₂ (· + ·) eqL eqR
-      _ = (replicate i 𝒜 + replicate j 𝒜) +
-          ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := by ac_rfl
-      _ = replicate n 𝒜 +
-          ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := by
-        rw [← replicate_add, hij] }
+    eq_ctx := by
+      have hsum : replicate n 𝒜 + Γ =
+          replicate n 𝒜 + ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := calc
+        replicate n 𝒜 + Γ = Φ₁ + Φ₂ := h.symm
+        _ = (replicate i 𝒜 + (Φ₁ - replicate i 𝒜)) +
+            (replicate j 𝒜 + (Φ₂ - replicate j 𝒜)) :=
+          congrArg₂ (· + ·) eqL eqR
+        _ = (replicate i 𝒜 + replicate j 𝒜) +
+            ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := by ac_rfl
+        _ = replicate n 𝒜 +
+            ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := by
+          rw [← replicate_add, hij]
+      exact Multiset.ext.mpr fun a => by
+        have ha := congrArg (count a) hsum
+        simp only [count_add] at ha ⊢
+        omega }
 
 /-- If `(l : Multiset _) = replicate n 𝒜 + Γ`,
 then `(l.diff (List.replicate n 𝒜) : Multiset _) = Γ`. -/

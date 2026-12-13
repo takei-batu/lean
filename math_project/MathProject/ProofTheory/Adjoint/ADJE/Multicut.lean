@@ -50,12 +50,12 @@ def 𝒟_commutative_struct
   all_goals rw [cons_add]
   case Weakening φ Γ₁' hW 𝒟' =>
     refine .Weakening hW ?_
-    have h_doi' : Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : Γ₁' ≥ₘ 𝒜.1 := h_doi.of_cons
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Contraction φ Γ₁' hC 𝒟' =>
     refine .Contraction hC ?_
     rw [← cons_add, ← cons_add]
-    have h_doi' : φ ::ₘ φ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : φ ::ₘ φ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
 
 def 𝒟_commutative_left [DecidableEq M]
@@ -68,9 +68,8 @@ def 𝒟_commutative_left [DecidableEq M]
   cases 𝒟 <;> try simp only [ruleKind, reduceCtorEq] at h_D
   all_goals rw [cons_add]
   case Plus_L l _ α β Γ₁' 𝒟₁ 𝒟₂ =>
-    have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
-    have h_doi'' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi.of_cons
+    have h_doi'' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi.of_cons
     refine .Plus_L ?_ ?_
     all_goals rw [← cons_add]
     · exact ih h_doi' h_mk h_mu hΔ 𝒟₁ ℰ (by cut_dec)
@@ -81,43 +80,38 @@ def 𝒟_commutative_left [DecidableEq M]
     rw [← hΓ₂, coe_add]
     exact Zero_L (m := l) (Γ₁' ++ Γ₂')
   case With_L_1 l _ α β Γ₁' 𝒟' =>
-    have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi.of_cons
     refine .With_L_1 ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case With_L_2 l _ α β Γ₁' 𝒟' =>
-    have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have h_doi' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi.of_cons
     refine .With_L_2 ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Tensor_L l _ α β Γ₁' 𝒟' =>
-    have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have h_doi' : ⟨l, α⟩ ::ₘ ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨l, α⟩ ::ₘ ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 :=
+      MDoI.cons h_doi.head (MDoI.cons h_doi.head h_doi.of_cons)
     refine .Tensor_L ?_
     rw [← cons_add, ← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case One_L l _ Γ₁' 𝒟' =>
-    have h_doi' : Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : Γ₁' ≥ₘ 𝒜.1 := h_doi.of_cons
     refine .One_L ?_
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Imp_L l _ α β Φ₁ Φ₂ h₁ 𝒟₁ 𝒟₂ =>
     rw [add_assoc]
-    have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have h_doi' : ⟨l, β⟩ ::ₘ Φ₂ ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨l, β⟩ ::ₘ Φ₂ ≥ₘ 𝒜.1 := MDoI.cons h_doi.head h_doi.of_cons.of_add_right
     refine .Imp_L _ _ h₁ 𝒟₁ ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟₂ ℰ (by cut_dec)
   case Down_L l r _ h α Γ₁' 𝒟' =>
-    have hl : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)
-    have : r ≥ 𝒜.1 := le_trans hl h
-    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons (le_trans h_doi.head h) h_doi.of_cons
     refine .Down_L ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Up_L r l _ h α Γ₁' h_side 𝒟' =>
-    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := by grind
+    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1 := MDoI.cons h_side h_doi.of_cons
     have h_side' : r ≥ 𝒞.1 := le_trans h_mk h_side
     refine .Up_L h_side' ?_
     rw [← cons_add]
@@ -187,7 +181,7 @@ def ℰ_commutative_right [DecidableEq M]
   case Down_R k l _ h α h_side ℰ' =>
     have h_mk' : 𝒜.1 ≥ l := h_side 𝒜 (by simp only [hΔ, replicate_succ, cons_add, mem_cons,
       mem_add, true_or])
-    have h_side' : Γ₁ + Γ₂ ≥ₘ l := by grind
+    have h_side' : Γ₁ + Γ₂ ≥ₘ l := (h_doi.mono h_mk').add (hΔ ▸ h_side).of_add_right
     refine .Down_R h_side' ?_
     exact ih h_doi h_mk' h_mu hΔ 𝒟 ℰ' (by cut_dec)
   case Up_R l k _ h α ℰ' =>
@@ -268,14 +262,14 @@ def ℰ_commutative_left [DecidableEq M]
       simp only [replicate_zero, zero_add] at ℰ₂ ih
       rw [hΓ₂_eq, ← add_assoc]
       have h_𝒜l : 𝒜.1 ≥ l := side 𝒜 (by simp)
-      have side' : Γ₁ + Φ₁ ≥ₘ l := by grind
+      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.mono h_𝒜l).add side.of_add_right
       refine Imp_L (m := l) _ _ side' ?_ ℰ₂
       rw [← hij] at h_mu
       exact ih h_doi h_𝒜l h_mu rfl 𝒟 ℰ₁ (by cut_dec)
     | i + 1, j + 1 =>
       have hC : 𝖢 ∈ σ 𝒜.1 := (iff_two (n := n + 1) (by omega) 𝒜.1).mp h_mu
       have h_𝒜l : 𝒜.1 ≥ l := side 𝒜 (by simp)
-      have side' : Γ₁ + Φ₁ ≥ₘ l := by grind
+      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.mono h_𝒜l).add side.of_add_right
       have cut_i : (Γ₁ + Φ₁) ⇒ ⟨l, α⟩ := by
         have h_mu_i : i + 1 ∈ μ 𝒜.1 := mu_of_ge_one (by omega) hC
         exact ih h_doi h_𝒜l h_mu_i rfl 𝒟 ℰ₁ (by cut_dec)
@@ -313,11 +307,14 @@ def structural
     subst 𝒜
   case Weakening φ Δ' hW ℰ' =>
     rw [replicate_succ, cons_add, cons_inj_right φ] at hΔ
-    have h_mu' : n ∈ μ φ.1 := by simp [hW] at h_mu ⊢; grind
+    have h_mu' : n ∈ μ φ.1 := by
+      cases n
+      · exact (iff_zero _).mpr hW
+      · exact mu_more_than_two (by omega) _ h_mu
     exact ih h_doi h_mk h_mu' hΔ 𝒟 ℰ' (by cut_dec)
   case Contraction φ Δ' hC ℰ' =>
     rw [← cons_inj_right φ, ← cons_add, ← replicate_succ] at hΔ
-    have h_mu' : n + 2 ∈ μ φ.1 := by rw [iff_two (by omega)]; exact hC
+    have h_mu' : n + 2 ∈ μ φ.1 := by rwa [iff_two (by omega)]
     exact ih h_doi h_mk h_mu' hΔ 𝒟 ℰ' (by cut_dec)
 
 -- =============================================================================
@@ -349,8 +346,8 @@ def principal_one
   case With_L_2.With_R m _ A B Δ' ℰ' _ 𝒟₁ 𝒟₂ =>
     exact ih h_doi h_mk mu_one rfl 𝒟₂ ℰ' (by cut_dec)
   case Tensor_L.Tensor_R m _ A B Δ' ℰ' Φ₁ Φ₂ _ 𝒟₁ 𝒟₂ =>
-    have side₁ : Φ₁ ≥ₘ m := by grind
-    have side₂ : Φ₂ ≥ₘ m := by grind
+    have side₁ : Φ₁ ≥ₘ m := h_doi.of_add_left
+    have side₂ : Φ₂ ≥ₘ m := h_doi.of_add_right
     have cutA : ⟨m, B⟩ ::ₘ (Φ₁ + Δ') ⇒ 𝒞 := by
       rw [← add_cons]
       exact ih side₁ h_mk mu_one rfl 𝒟₁ ℰ' (by cut_dec)
@@ -360,7 +357,7 @@ def principal_one
     rw [zero_add]
     exact ℰ'
   case Imp_L.Imp_R m _ A B Δ₁ Δ₂ side ℰ₁ ℰ₂ _ 𝒟' =>
-    have side₀ : Δ₁ + Γ₁ ≥ₘ m := by grind
+    have side₀ : Δ₁ + Γ₁ ≥ₘ m := side.add h_doi
     have cutA : Δ₁ + Γ₁ ⇒ ⟨m, B⟩ :=
       ih side (le_refl m) mu_one rfl ℰ₁ 𝒟' (by cut_dec)
     rw [add_left_comm, ← add_assoc]
@@ -424,8 +421,8 @@ def principal_contraction [DecidableEq M]
     exact ih h_doi h_mk mu_one rfl 𝒟₂ cut_n (by cut_dec)
   case Tensor_L.Tensor_R m _ A B Δ' ℰ' Φ₁ Φ₂ _ 𝒟₁ 𝒟₂ =>
     let 𝒟 := Tensor_R Φ₁ Φ₂ 𝒟₁ 𝒟₂
-    have side₁ : Φ₁ ≥ₘ m := by grind
-    have side₂ : Φ₂ ≥ₘ m := by grind
+    have side₁ : Φ₁ ≥ₘ m := h_doi.of_add_left
+    have side₂ : Φ₂ ≥ₘ m := h_doi.of_add_right
     have cut_n : ⟨m, A⟩ ::ₘ ⟨m, B⟩ ::ₘ (Φ₁ + Φ₂ + Γ₂) ⇒ 𝒞 := by
       rw [← add_cons, ← add_cons]
       exact ih h_doi h_mk h_mu' (by simp only [hΔ, add_cons]) 𝒟 ℰ' (by cut_dec)
@@ -442,9 +439,9 @@ def principal_contraction [DecidableEq M]
     obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ₂_eq⟩ := splitReplicate hΔ
     subst hΔ₁ hΔ₂
     let 𝒟 := 𝒟'.Imp_R
-    have side₀ : Φ₁ + Γ₁ ≥ₘ m := by grind
-    have side₁ : Γ₁ + Φ₁ ≥ₘ m := by grind
-    have side₂ : (Γ₁ + Φ₁) + Γ₁ ≥ₘ m := by grind
+    have side₀ : Φ₁ + Γ₁ ≥ₘ m := side.of_add_right.add h_doi
+    have side₁ : Γ₁ + Φ₁ ≥ₘ m := h_doi.add side.of_add_right
+    have side₂ : (Γ₁ + Φ₁) + Γ₁ ≥ₘ m := side₁.add h_doi
     match i, j with
     | 0, 0 => omega
     | 0, j + 1 =>

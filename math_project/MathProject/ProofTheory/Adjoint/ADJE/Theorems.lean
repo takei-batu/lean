@@ -181,9 +181,9 @@ def cut_free [DecidableEq M] {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} :
 set_option linter.unusedDecidableInType false in
 /-- Cut Elimination for ADJE (`Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`).
 
-`[DecidableEq M]` is kept intentionally so that the theorem remains fully constructive
-(without `Classical.choice`), matching `cut_free` / `Multicut` which need decidable mode
-equality for `Derivation.getList` and `splitReplicate`. -/
+`[DecidableEq M]` is kept intentionally so that `cut_free` / `Multicut` remain directly
+`#eval`-computable without `Classical.decEq` or `Quot.out` (using decidable mode equality
+for `Derivation.getList` and `splitReplicate`). -/
 theorem Cut_Elimination [DecidableEq M] : (Γ ⊢ 𝒞) ↔ (Γ ⊢ᶜᵘᵗ 𝒞) := by
   constructor
   · intro ⟨h_doi, ⟨𝒟⟩⟩

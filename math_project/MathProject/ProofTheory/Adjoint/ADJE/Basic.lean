@@ -1,5 +1,4 @@
 import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Multiset.AddSub
 import MathProject.ProofTheory.Adjoint.Formula
 
 /-!
@@ -134,8 +133,8 @@ def Weakening' {𝒞 : MFormula M} {Γ : Multiset (MFormula M)}
   | nil => simp only [Multiset.coe_nil, Multiset.zero_add]; assumption
   | cons 𝒜 Γ' ih =>
     simp only [← Multiset.cons_coe, Multiset.cons_add]
-    have h𝒜_weak : 𝖶 ∈ σ 𝒜.fst := by grind
-    have hΓ'_weak : ∀ x ∈ Γ', 𝖶 ∈ σ x.fst := by grind
+    have h𝒜_weak : 𝖶 ∈ σ 𝒜.fst := h 𝒜 List.mem_cons_self
+    have hΓ'_weak : ∀ x ∈ Γ', 𝖶 ∈ σ x.fst := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
     apply Weakening h𝒜_weak
     exact ih hΓ'_weak 𝒟
 
@@ -158,8 +157,8 @@ def Contraction' {𝒞 : MFormula M} {Γ₂ : Multiset (MFormula M)}
   | nil => simp only [Multiset.coe_nil, Multiset.zero_add] at 𝒟 ⊢; assumption
   | cons 𝒜 Γ' ih =>
     simp only [← Multiset.cons_coe, Multiset.cons_add, Multiset.add_cons] at 𝒟 ⊢
-    have h𝒜_cont : 𝖢 ∈ σ 𝒜.fst := by grind
-    have hΓ'_cont : ∀ x ∈ Γ', 𝖢 ∈ σ x.fst := by grind
+    have h𝒜_cont : 𝖢 ∈ σ 𝒜.fst := h 𝒜 List.mem_cons_self
+    have hΓ'_cont : ∀ x ∈ Γ', 𝖢 ∈ σ x.fst := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
     apply Contraction h𝒜_cont
     simp only [Multiset.coe_add, ← Multiset.add_cons] at 𝒟 ⊢
     exact ih hΓ'_cont 𝒟

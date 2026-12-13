@@ -1,3 +1,4 @@
+import Mathlib.Data.Multiset.AddSub
 import MathProject.ProofTheory.Adjoint.Mode
 
 /-!
@@ -90,20 +91,6 @@ def decEq {m : M} [DecidableEq M] : (φ ψ : Formula m) → Decidable (φ = ψ) 
     exact isFalse (fun h => by cases h)
 instance {m : M} [DecidableEq M] : DecidableEq (Formula m) := decEq
 
--- /- size of Formula (i.e. the number of connectives) -/
--- @[simp]
--- def size {m : M} : Formula m → Nat
---   | Atom _ => 0
---   | One => 0
---   | Zero => 0
---   | Top => 0
---   | Imp _ _ => 1
---   | Tensor _ _ => 1
---   | Plus _ _ => 1
---   | With _ _ => 1
---   | Up _ _ => 1
---   | Down _ _ => 1
-
 /- general Plus -/
 def Plus_n {m : M} [zero : Allow (𝒪 m).zero] [plus : Allow (𝒪 m).plus] (ℱ : List (Formula m)) :
   Formula m :=
@@ -166,6 +153,52 @@ abbrev MDoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
 
 infix:50 " ≥ₘ " => MDoI
 
+namespace MDoI
+
+variable {m k : M} {φ : MFormula M} {Γ Γ₁ Γ₂ : Multiset (MFormula M)}
+
+lemma zero : (0 : Multiset (MFormula M)) ≥ₘ m :=
+  fun x hx => absurd hx (Multiset.notMem_zero x)
+
+lemma singleton (hφ : φ.1 ≥ m) : ({φ} : Multiset (MFormula M)) ≥ₘ m := by
+  intro x hx
+  rw [Multiset.mem_singleton.mp hx]
+  exact hφ
+
+lemma head (h : (φ ::ₘ Γ) ≥ₘ m) : φ.1 ≥ m :=
+  h φ (Multiset.mem_cons_self φ Γ)
+
+lemma of_cons (h : (φ ::ₘ Γ) ≥ₘ m) : Γ ≥ₘ m :=
+  fun x hx => h x (Multiset.mem_cons_of_mem hx)
+
+lemma cons (hφ : φ.1 ≥ m) (hΓ : Γ ≥ₘ m) : (φ ::ₘ Γ) ≥ₘ m := by
+  intro x hx
+  rcases Multiset.mem_cons.mp hx with rfl | hx
+  · exact hφ
+  · exact hΓ x hx
+
+lemma cons_iff : (φ ::ₘ Γ) ≥ₘ m ↔ φ.1 ≥ m ∧ Γ ≥ₘ m :=
+  ⟨fun h => ⟨h.head, h.of_cons⟩, fun ⟨hφ, hΓ⟩ => cons hφ hΓ⟩
+
+lemma of_add_left (h : (Γ₁ + Γ₂) ≥ₘ m) : Γ₁ ≥ₘ m :=
+  fun x hx => h x (Multiset.mem_add.mpr (Or.inl hx))
+
+lemma of_add_right (h : (Γ₁ + Γ₂) ≥ₘ m) : Γ₂ ≥ₘ m :=
+  fun x hx => h x (Multiset.mem_add.mpr (Or.inr hx))
+
+lemma add (h₁ : Γ₁ ≥ₘ m) (h₂ : Γ₂ ≥ₘ m) : (Γ₁ + Γ₂) ≥ₘ m := by
+  intro x hx
+  rcases Multiset.mem_add.mp hx with hx | hx
+  · exact h₁ x hx
+  · exact h₂ x hx
+
+lemma add_iff : (Γ₁ + Γ₂) ≥ₘ m ↔ Γ₁ ≥ₘ m ∧ Γ₂ ≥ₘ m :=
+  ⟨fun h => ⟨h.of_add_left, h.of_add_right⟩, fun ⟨h₁, h₂⟩ => h₁.add h₂⟩
+
+lemma mono (h : Γ ≥ₘ m) (hmk : m ≥ k) : Γ ≥ₘ k :=
+  fun x hx => le_trans hmk (h x hx)
+
+end MDoI
 
 lemma Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} :
   A.Imp B = C.Imp D ↔ A = C ∧ B = D := by

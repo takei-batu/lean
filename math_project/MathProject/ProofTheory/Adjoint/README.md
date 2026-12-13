@@ -1,6 +1,6 @@
 # Adjoint Logic — Lean 4 Formalization
 
-Constructive (`Type`-valued, `#eval`-computable, `Classical.choice`-free, `sorry`-free) Lean 4 formalization of **Adjoint Logic** over `Multiset` contexts with mode-dependent operators (`𝒪`) and structural rules (`σ`).
+Constructive (`Type`-valued, `#eval`-computable, `noncomputable`-free, `Quot.out`-free, `sorry`-free) Lean 4 formalization of **Adjoint Logic** over `Multiset` contexts with mode-dependent operators (`𝒪`) and structural rules (`σ`).
 
 Currently complete for **`ADJE`** (explicit structural rules): Declaration of Independence preservation (`DoI_Preservation`), Admissibility of Multicut (Theorem 3.1.1), Cut Elimination (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴱᶜᵘᵗ 𝒞`), Identity Expansion (Theorem 3), and the Subformula Property — with **`ADJI`**, **`ADJF`**, and **logic embeddings** on the roadmap.
 
@@ -14,12 +14,13 @@ Currently complete for **`ADJE`** (explicit structural rules): Declaration of In
   - [Multicut Structure](#multicut-structure)
 - [2. Roadmap](#2-roadmap)
 - [3. Key Design Decisions](#3-key-design-decisions)
-- [4. Pattern-Matching Benchmarks](#4-pattern-matching-benchmarks)
-  - [4a. Isolated Cases vs Match](#4a-isolated-cases-vs-match)
-  - [4b. Full Multicut Proof](#4b-full-multicut-proof)
-- [5. Lean 4 Pitfalls and Workarounds](#5-lean-4-pitfalls-and-workarounds)
-- [6. Conventions and VS Code Unicode Input](#6-conventions-and-vs-code-unicode-input)
-- [7. References](#7-references)
+- [4. Constructivity and Axiom Audit](#4-constructivity-and-axiom-audit)
+- [5. Pattern-Matching Benchmarks](#5-pattern-matching-benchmarks)
+  - [5a. Isolated Cases vs Match](#5a-isolated-cases-vs-match)
+  - [5b. Full Multicut Proof](#5b-full-multicut-proof)
+- [6. Lean 4 Pitfalls and Workarounds](#6-lean-4-pitfalls-and-workarounds)
+- [7. Conventions and VS Code Unicode Input](#7-conventions-and-vs-code-unicode-input)
+- [8. References](#8-references)
 
 ---
 
@@ -97,7 +98,7 @@ flowchart TD
 | File | Role | Key Exports | Status |
 |---|---|---|---|
 | [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
-| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI`, subformula order | `Formula`, `MFormula`, `decEq`, `MDoI` (`≥ₘ`), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
+| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI` API, subformula order | `Formula`, `MFormula`, `decEq`, `MDoI` (`≥ₘ`, 11 lemmas), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate`, `coe_diff_replicate` | Done |
 | [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `Provable` (`⊢ᴱ`/`⊢`, includes DoI), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_ctx`/`Contraction_ctx`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`) | Done |
 | [ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
@@ -109,6 +110,7 @@ flowchart TD
 | [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) | Isolated `cases` vs `match` benchmark | 6 strategies (single / sequential / parallel, `#bench` / `#skip`) | Reference |
 | [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) | Full `Multicut` (`match` on 8 lemmas) | Per-declaration `#bench` baseline | Reference |
 | [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) | Full `Multicut` (`cases`/`case` throughout) | Per-declaration `#bench` comparison | Reference |
+| [Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean) | Reproducible `Classical.choice` dependency trace | `traceAxiom` via `Lean.collectAxioms` | Reference |
 
 *Archived prototypes (not imported): `wip/`, `wip2/`, `List+Perm/`.*
 
@@ -165,7 +167,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
    - Every `Derivation` elimination in `Multicut.lean` uses `cases`/`case` rather than `match`, allowing shared preambles (`rw [cons_add]`, `replicate_eq_cons_of_ne`, `subst 𝒜`) to be hoisted via `all_goals` and cutting file-wide heartbeats in half.
 4. **Main metatheorems ([ADJE/Theorems.lean](ADJE/Theorems.lean)) & `theorem`/`lemma` convention**
    - `Provable` (`⊢`) / `Provable'` (`⊢ᶜᵘᵗ`) enforce the paper's presupposition (`Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ 𝒞)`), and `DoI_Preservation` proves bottom-up preservation across all subderivations (`≼ᴰ`), matching the paper's 3 bottom-up side conditions (`Imp_L`, `Down_R`, `Up_L`) without redundant top-down casts.
-   - `Cut_Elimination` keeps `[DecidableEq M]` (matching `cut_free` / `Multicut`) with `set_option linter.unusedDecidableInType false in` so the entire development stays free of `Classical.choice`.
+   - `Cut_Elimination` keeps `[DecidableEq M]` (matching `cut_free` / `Multicut`) with `set_option linter.unusedDecidableInType false in` so the entire transformation pipeline stays directly `#eval`-computable without `Classical.decEq` or `Quot.out` (see [Section 4](#4-constructivity-and-axiom-audit)).
    - `Identity_Expansion` constructs `atomic_id : (A : Formula m) → ({⟨m, A⟩} ⇒ ⟨m, A⟩)` and lifts it to derivations via `expand_id`, proving `(expand_id 𝒟).isAtomic_Id` without `[DecidableEq M]`.
    - `Subformula_Property` reuses `Formula.SubFormula` (`≺ᶠ`) and `SubDerivation` (`≺ᴰ`) directly via `Relation.ReflTransGen` (`≼ᶠ`, `≼ᴰ`) — one-step preservation (`subDerivation_subFormula`) + 4-line induction, with no extra inductive predicates.
    - Across `Adjoint/`, only the main results (`DoI_Preservation`, `Cut_Elimination`, `Identity_Expansion`, `Subformula_Property`) are declared `theorem`; all helper results are `lemma`.
@@ -175,11 +177,28 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 
 ---
 
-## 4. Pattern-Matching Benchmarks
+## 4. Constructivity and Axiom Audit
+
+> **Kernel axioms vs. computational procedures**: `#print axioms` reports `[propext, Classical.choice, Quot.sound]` at the kernel proof-term level, **not** in the proof-transforming procedures themselves. Every `Type`-level algorithm (`Multicut`, `Cut`, `cut_free`, `atomic_id`, `expand_id`, `splitReplicate`, `Derivation.getList`, `Weakening_ctx`, `Contraction_ctx`) is **100% computable** — zero `noncomputable`, zero `Classical.choose` / `Quot.out`, zero `sorry`, zero `grind` / `by classical` in project code — and executes directly under `#eval` ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean)).
+
+### Exhaustive Boundary Audit ([Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean))
+
+`auditAxiomBoundary` traverses every reachable `MathProject` constant (including `inductive` constructors and opaque `module` proofs via `Lean.collectAxioms`) and lists every external boundary constant introducing `Classical.choice`. All chains terminate in **`Classical.propDecidable`** (erased `Prop`-level proofs only):
+
+| Theorem | Boundary count | External sources & representative chains |
+|---|---:|---|
+| `DoI_Preservation`, `Identity_Expansion`, `Subformula_Property` | **2** | `Finset.instPartialOrder`, `Finset.instSetLike` (via `HasSigma`)<br>`→ Multiset.Nodup.ext → List.perm_ext_iff_of_nodup → Classical.propDecidable` |
+| `Cut_Elimination` | **14** | • **Finset (2)**: `Finset.instPartialOrder`, `Finset.instSetLike`<br>• **Multiset `erase`/`sub` (7)**: `Multiset.erase`, `Multiset.instSub`, `sub_add_cancel`, … (`→ List.Perm.erase → List.erase_eq_eraseP → Classical.propDecidable`)<br>• **Multiset algebra/ext (4)**: `instAddCancelCommMonoid` (`→ add_right_inj`), `Multiset.ext` (`→ Nat.right_eq_add`), `singleton_eq_cons_iff`, `eq_zero_of_subset_zero`<br>• **`omega` (1)**: `Classical.byContradiction` in `ADJE.mu_more_than_two` / `ADJE.mu_of_ge_one` |
+
+In short: `Classical.choice` enters exclusively through erased `Prop`-level proofs inside Lean Core / Mathlib (`Finset`, `Multiset`, `omega`), never through any computational step of the cut-elimination or identity-expansion procedures.
+
+---
+
+## 5. Pattern-Matching Benchmarks
 
 Dependent `match` on the 21-constructor `Derivation` inductive generates large auxiliary matchers (`foo.match_k`) + splitters and runs generic `contradictionCore` on unreachable branches. Using `cases`/`case` applies `Derivation.casesOn` directly and prunes impossible branches via `ruleKind`, remaining identically computable while dramatically reducing heartbeats and elaboration time.
 
-### 4a. Isolated Cases vs Match
+### 5a. Isolated Cases vs Match
 
 Source: [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) — pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is kept `private` inside the benchmark only for `match_par` where simultaneous matching cannot `subst 𝒜` between `𝒟` and `ℰ`):
 
@@ -194,7 +213,7 @@ Source: [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_ca
 
 Key takeaway: `match` costs **11×–12×** more heartbeats than `cases` for both 1-stage and 2-stage sequential splits, and **46×** for parallel 2-derivation splits — 2-stage `cases_par` (14,923 hb) is lighter than even 1-stage `match_single` (23,557 hb).
 
-### 4b. Full Multicut Proof
+### 5b. Full Multicut Proof
 
 Source: [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) (`match` on 8 lemmas) vs [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) (`cases`/`case` throughout + preamble hoisting with `all_goals`):
 
@@ -216,7 +235,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ---
 
-## 5. Lean 4 Pitfalls and Workarounds
+## 6. Lean 4 Pitfalls and Workarounds
 
 <details>
 <summary><strong>Click to expand</strong> (<code>Allow</code> / <code>Multiset</code> &amp; <code>Quot</code> / <code>Multicut</code> &amp; <code>cases</code>)</summary>
@@ -247,7 +266,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ---
 
-## 6. Conventions and VS Code Unicode Input
+## 7. Conventions and VS Code Unicode Input
 
 **Naming**: `A, B : Formula m` (`principal`) · `α, β : Formula l` (commutative) · `𝒜, ℬ, 𝒞, φ : MFormula M` · `𝒟, ℰ : Derivation` · `Γ, Δ, Φ : Multiset (MFormula M)`.
 
@@ -295,7 +314,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 
 ---
 
-## 7. References
+## 8. References
 
 - [1] Klaas Pruiksma, Willow Chargin, Frank Pfenning, and Jason Reed, 2018. *Adjoint Logic*. https://www.scs.cmu.edu/afs/cs.cmu.edu/Web/People/fp/papers/adjoint18b.pdf
 - [2] Klaas Pruiksma, 2024. *Adjoint Logic with Applications*. https://kilthub.cmu.edu/articles/thesis/Adjoint_Logic_with_Applications/25900861?file=46537438
