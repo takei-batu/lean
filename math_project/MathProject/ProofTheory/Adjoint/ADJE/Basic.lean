@@ -384,16 +384,18 @@ Multiset (MFormula M) → MFormula M → Type where
 infix:45 " ⇒ᴱᶜᵘᵗ " => Derivation'
 scoped infix:45 " ⇒ᶜᵘᵗ " => Derivation'
 
-/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`). -/
+/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.1`)
+together with a cut-free derivation `Γ ⇒ 𝒞`. -/
 def Provable (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Nonempty (Γ ⇒ 𝒞)
+  Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ 𝒞)
 
 infix:45 " ⊢ᴱ " => Provable
 scoped infix:45 " ⊢ " => Provable
 
-/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`). -/
+/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.1`)
+together with a derivation `Γ ⇒ᶜᵘᵗ 𝒞`. -/
 def Provable' (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Nonempty (Γ ⇒ᶜᵘᵗ 𝒞)
+  Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ᶜᵘᵗ 𝒞)
 
 infix:45 " ⊢ᴱᶜᵘᵗ " => Provable'
 scoped infix:45 " ⊢ᶜᵘᵗ " => Provable'

@@ -4,25 +4,112 @@ import MathProject.ProofTheory.Adjoint.ADJE.Multicut
 /-!
 # Main Theorems for ADJE
 
-1. **Cut Elimination** (`section Cut_Elimination`, depends on `Multicut`):
+1. **Declaration of Independence** (`section declaration_of_independence`, depends only on `ADJE`):
+   One-step preservation (`subDerivation_doi`) and bottom-up `DoI_Preservation`
+   for cut-free derivations.
+
+2. **Cut Elimination** (`section Cut_Elimination`, depends on `Multicut`):
    Admissibility of single cut (`Cut`), embedding (`cut_with`), cut elimination
    on derivations (`cut_free`), and equivalence of provability (`Cut_Elimination`:
    `Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`).
 
-2. **Identity Expansion** (`section Identity_Expansion`, depends only on `ADJE`):
+3. **Identity Expansion** (`section Identity_Expansion`, depends only on `ADJE`):
    Formula-level atomic identity construction (`atomic_id`, `atomic_id_isAtomic_Id`),
    derivation-level identity expansion (`expand_id`, `expand_id_isAtomic_Id`),
    and Theorem 3 (`Identity_Expansion`).
 
-3. **Subformula Property** (`section Subformula_Property`, depends only on `ADJE`):
-   Reflexive-transitive closures of `SubFormula` (`≼ᶠ`) and `SubDerivation` (`≼ᴰ`),
-   one-step preservation (`subDerivation_subFormula`), and `Subformula_Property`
+4. **Subformula Property** (`section Subformula_Property`, depends only on `ADJE`):
+   One-step preservation (`subDerivation_subFormula`) and `Subformula_Property`
    for cut-free derivations.
 -/
 
 namespace ADJE
 
-open scoped Multiset
+open Multiset
+
+/-- Reflexive-transitive closure of `SubFormula` (`φ` is a subformula of `ψ`, possibly equal). -/
+infix:50 " ≼ᶠ " => Relation.ReflTransGen Formula.SubFormula
+
+/-- Reflexive-transitive closure of `SubDerivation`
+(`d₁` is a subderivation of `d₂`, possibly equal). -/
+infix:50 " ≼ᴰᴱ " => Relation.ReflTransGen SubDerivation
+scoped infix:50 " ≼ᴰ " => Relation.ReflTransGen SubDerivation
+
+section declaration_of_independence
+
+variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
+
+/-- One-step bottom-up Declaration of Independence preservation:
+if `d₁ ≺ᴰ d₂` and the conclusion of `d₂` satisfies DoI, then so does `d₁`. -/
+lemma subDerivation_doi {d₁ d₂ : MDerivation M} (h : d₁ ≺ᴰ d₂)
+    (h_doi : d₂.1 ≥ₘ d₂.2.1.1) : d₁.1 ≥ₘ d₁.2.1.1 := by
+  cases h <;> dsimp only at h_doi ⊢
+  case weakening => exact fun x hx => h_doi x (mem_cons_of_mem hx)
+  case contraction =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · exact h_doi _ (mem_cons_self _ _)
+    · exact h_doi x hx
+  case plus_L_1 | plus_L_2 | with_L_1 | with_L_2 =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · have hm := h_doi _ (mem_cons_self _ _); exact hm
+    · exact h_doi x (mem_cons_of_mem hx)
+  case plus_R_1 | plus_R_2 | with_R_1 | with_R_2 => exact h_doi
+  case tensor_L =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · have hm := h_doi _ (mem_cons_self _ _); exact hm
+    · rcases mem_cons.mp hx with rfl | hx
+      · have hm := h_doi _ (mem_cons_self _ _); exact hm
+      · exact h_doi x (mem_cons_of_mem hx)
+  case tensor_R_1 => exact fun x hx => h_doi x (mem_add.mpr (Or.inl hx))
+  case tensor_R_2 => exact fun x hx => h_doi x (mem_add.mpr (Or.inr hx))
+  case one_L => exact fun x hx => h_doi x (mem_cons_of_mem hx)
+  case imp_L_1 => assumption
+  case imp_L_2 =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · have hm := h_doi _ (mem_cons_self _ _); exact hm
+    · exact h_doi x (mem_cons_of_mem (mem_add.mpr (Or.inr hx)))
+  case imp_R =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · exact le_rfl
+    · exact h_doi x hx
+  case down_L =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · have hm := h_doi _ (mem_cons_self _ _)
+      exact le_trans hm (by assumption)
+    · exact h_doi x (mem_cons_of_mem hx)
+  case down_R => assumption
+  case up_L =>
+    intro x hx
+    rcases mem_cons.mp hx with rfl | hx
+    · assumption
+    · exact h_doi x (mem_cons_of_mem hx)
+  case up_R =>
+    intro x hx
+    exact le_trans (by assumption) (h_doi x hx)
+
+/-- Bottom-up Declaration of Independence preservation for ADJE:
+if the conclusion `Γ ⇒ 𝒞` satisfies `Γ ≥ₘ 𝒞.1` (as required by `Γ ⊢ 𝒞`),
+then every subderivation `⟨Γ', 𝒞', 𝒟'⟩ ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩` also satisfies `Γ' ≥ₘ 𝒞'.1`. -/
+theorem DoI_Preservation
+    {Γ Γ' : Multiset (MFormula M)} {𝒞 𝒞' : MFormula M}
+    {𝒟 : Γ ⇒ 𝒞} {𝒟' : Γ' ⇒ 𝒞'}
+    (h_doi : Γ ≥ₘ 𝒞.1)
+    (h_sub : (⟨Γ', 𝒞', 𝒟'⟩ : MDerivation M) ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩) :
+    Γ' ≥ₘ 𝒞'.1 := by
+  suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ → d₂.1 ≥ₘ d₂.2.1.1 → d₁.1 ≥ₘ d₁.2.1.1 from
+    this h_sub h_doi
+  intro d₁ d₂ hsub
+  induction hsub with
+  | refl => exact id
+  | tail _ hstep ih => exact fun h₂ => ih (subDerivation_doi hstep h₂)
+
+end declaration_of_independence
 
 section Cut_Elimination
 
@@ -99,15 +186,15 @@ set_option linter.unusedDecidableInType false in
 equality for `Derivation.getList` and `splitReplicate`. -/
 theorem Cut_Elimination [DecidableEq M] : (Γ ⊢ 𝒞) ↔ (Γ ⊢ᶜᵘᵗ 𝒞) := by
   constructor
-  · intro ⟨𝒟⟩
-    exact ⟨cut_with 𝒟⟩
-  · intro ⟨𝒟⟩
-    exact ⟨cut_free 𝒟⟩
+  · intro ⟨h_doi, ⟨𝒟⟩⟩
+    exact ⟨h_doi, ⟨cut_with 𝒟⟩⟩
+  · intro ⟨h_doi, ⟨𝒟⟩⟩
+    exact ⟨h_doi, ⟨cut_free 𝒟⟩⟩
 
 end Cut_Elimination
 
 section Identity_Expansion
-open Multiset Derivation
+open Derivation
 
 variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
 variable {Γ : Multiset (MFormula M)} {𝒞 : MFormula M}
@@ -197,23 +284,14 @@ lemma expand_id_isAtomic_Id {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} (�
 /-- Identity Expansion for cut-free ADJE (Theorem 3):
 every provable sequent has a cut-free derivation using `Identity` only at atomic propositions. -/
 theorem Identity_Expansion : (Γ ⊢ 𝒞) → ∃ 𝒟 : Γ ⇒ 𝒞, 𝒟.isAtomic_Id := by
-  intro ⟨𝒟⟩
+  intro ⟨_, ⟨𝒟⟩⟩
   exact ⟨expand_id 𝒟, expand_id_isAtomic_Id 𝒟⟩
 
 end Identity_Expansion
 
 section Subformula_Property
-open Multiset
 
 variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
-
-/-- Reflexive-transitive closure of `SubFormula` (`φ` is a subformula of `ψ`, possibly equal). -/
-infix:50 " ≼ᶠ " => Relation.ReflTransGen Formula.SubFormula
-
-/-- Reflexive-transitive closure of `SubDerivation`
-(`d₁` is a subderivation of `d₂`, possibly equal). -/
-infix:50 " ≼ᴰᴱ " => Relation.ReflTransGen SubDerivation
-scoped infix:50 " ≼ᴰ " => Relation.ReflTransGen SubDerivation
 
 /-- One-step subformula preservation: every formula in the conclusion sequent of an immediate
 subderivation `d₁ ≺ᴰ d₂` is a subformula of some formula in the conclusion sequent of `d₂`. -/
