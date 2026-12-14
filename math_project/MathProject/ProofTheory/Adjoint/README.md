@@ -4,6 +4,8 @@ Constructive (`Type`-valued, `#eval`-computable, `noncomputable`-free, `Quot.out
 
 Currently complete for **`ADJE`** (explicit structural rules): Declaration of Independence preservation (`DoI_Preservation`), Admissibility of Multicut (Theorem 3.1.1), Cut Elimination (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴱᶜᵘᵗ 𝒞`), Identity Expansion (Theorem 3), and the Subformula Property — with **`ADJI`**, **`ADJF`**, and **logic embeddings** on the roadmap.
 
+> **For Japanese readers:** A brief introduction to Adjoint Logic (in Japanese, PDF) is available [here](https://www2.kobe-u.ac.jp/~tk/jp/workshop/proof_theory_2026/proof_theory_2026_Ikadai.pdf).
+
 ---
 
 ## Table of Contents
