@@ -25,9 +25,9 @@ Multiset (MFormula M) → MFormula M → Type where
   Derivation {𝒜} 𝒜
 /- Structural -/
 | Weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝖶 ∈ σ 𝒜.1) → Derivation Γ 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
+  (h : 𝖶 ∈ σ 𝒜.mode) → Derivation Γ 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
 | Contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝖢 ∈ σ 𝒜.1) → Derivation (𝒜 ::ₘ 𝒜 ::ₘ Γ) 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
+  (h : 𝖢 ∈ σ 𝒜.mode) → Derivation (𝒜 ::ₘ 𝒜 ::ₘ Γ) 𝒞 → Derivation (𝒜 ::ₘ Γ) 𝒞
 /- Plus and Zero (NOTE:　Γ : List (MFormula M) and explicit for Zero_L) -/
 | Plus_L {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
@@ -78,7 +78,7 @@ Multiset (MFormula M) → MFormula M → Type where
   (side : Γ ≥ₘ l) → Derivation Γ ⟨l, A⟩ → Derivation Γ ⟨m, Down h A⟩
 | Up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  (side : l ≥ 𝒞.1) → Derivation (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, Up h A⟩ ::ₘ Γ) 𝒞
+  (side : l ≥ 𝒞.mode) → Derivation (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation (⟨m, Up h A⟩ ::ₘ Γ) 𝒞
 | Up_R {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l}
   {Γ : Multiset (MFormula M)} :
   Derivation Γ ⟨l, A⟩ → Derivation Γ ⟨m, Up h A⟩
@@ -86,8 +86,11 @@ Multiset (MFormula M) → MFormula M → Type where
 infix:45 " ⇒ᴱ " => Derivation
 scoped infix:45 " ⇒ " => Derivation
 
-abbrev MDerivation (M : Type) [Preorder M] [HasOperator M] [HasSigma M] :=
-  Σ (Γ : Multiset (MFormula M)) (𝒞 : MFormula M), Derivation Γ 𝒞
+@[pp_using_anonymous_constructor]
+structure MDerivation (M : Type) [Preorder M] [HasOperator M] [HasSigma M] where
+  antecedent : Multiset (MFormula M)
+  succedent : MFormula M
+  deriv : Derivation antecedent succedent
 
 namespace Derivation
 
@@ -127,49 +130,49 @@ lemma getList_eq [DecidableEq M]
 
 /-- Admissibility of generalized Weakening over `Multiset`. -/
 def Weakening' {𝒞 : MFormula M} {Γ : Multiset (MFormula M)}
-  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖶 ∈ σ x.1) (𝒟 : (Γ ⇒ 𝒞)) :
+  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖶 ∈ σ x.mode) (𝒟 : (Γ ⇒ 𝒞)) :
   ((Γ₁ : Multiset (MFormula M)) + Γ) ⇒ 𝒞 := by
   induction Γ₁ generalizing Γ with
   | nil => simp only [Multiset.coe_nil, Multiset.zero_add]; assumption
   | cons 𝒜 Γ' ih =>
     simp only [← Multiset.cons_coe, Multiset.cons_add]
-    have h𝒜_weak : 𝖶 ∈ σ 𝒜.fst := h 𝒜 List.mem_cons_self
-    have hΓ'_weak : ∀ x ∈ Γ', 𝖶 ∈ σ x.fst := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
+    have h𝒜_weak : 𝖶 ∈ σ 𝒜.mode := h 𝒜 List.mem_cons_self
+    have hΓ'_weak : ∀ x ∈ Γ', 𝖶 ∈ σ x.mode := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
     apply Weakening h𝒜_weak
     exact ih hΓ'_weak 𝒟
 
 /-- Weakening by a `Multiset` context `Γ₁` witnessed by `𝒟 : Γ₁ ⇒ 𝒜`. -/
-def Weakening_ctx [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hW : 𝖶 ∈ σ 𝒜.1) (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Γ₂ ⇒ 𝒞) :
+def Weakening_antecedent [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (h_doi : Γ₁ ≥ₘ 𝒜.mode) (hW : 𝖶 ∈ σ 𝒜.mode) (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Γ₂ ⇒ 𝒞) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
   have h_eq : (𝒟.getList : Multiset (MFormula M)) = Γ₁ := getList_eq 𝒟
-  have h : ∀ x ∈ 𝒟.getList, 𝖶 ∈ σ x.1 := fun x hx =>
+  have h : ∀ x ∈ 𝒟.getList, 𝖶 ∈ σ x.mode := fun x hx =>
     σ.monotone (h_doi x (h_eq ▸ Multiset.mem_coe.mpr hx)) hW
   rw [← h_eq]
   exact Weakening' 𝒟.getList h ℰ
 
 /-- Admissibility of generalized Contraction over `Multiset`. -/
 def Contraction' {𝒞 : MFormula M} {Γ₂ : Multiset (MFormula M)}
-  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖢 ∈ σ x.1)
+  (Γ₁ : List (MFormula M)) (h : ∀ x ∈ Γ₁, 𝖢 ∈ σ x.mode)
   (𝒟 : (((Γ₁ + Γ₁ : Multiset (MFormula M)) + Γ₂) ⇒ 𝒞)) :
   ((Γ₁ : Multiset (MFormula M)) + Γ₂) ⇒ 𝒞 := by
   induction Γ₁ generalizing Γ₂ with
   | nil => simp only [Multiset.coe_nil, Multiset.zero_add] at 𝒟 ⊢; assumption
   | cons 𝒜 Γ' ih =>
     simp only [← Multiset.cons_coe, Multiset.cons_add, Multiset.add_cons] at 𝒟 ⊢
-    have h𝒜_cont : 𝖢 ∈ σ 𝒜.fst := h 𝒜 List.mem_cons_self
-    have hΓ'_cont : ∀ x ∈ Γ', 𝖢 ∈ σ x.fst := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
+    have h𝒜_cont : 𝖢 ∈ σ 𝒜.mode := h 𝒜 List.mem_cons_self
+    have hΓ'_cont : ∀ x ∈ Γ', 𝖢 ∈ σ x.mode := fun x hx => h x (List.mem_cons_of_mem 𝒜 hx)
     apply Contraction h𝒜_cont
     simp only [Multiset.coe_add, ← Multiset.add_cons] at 𝒟 ⊢
     exact ih hΓ'_cont 𝒟
 
 /-- Contraction of a duplicated `Multiset` context `Γ₁` witnessed by `𝒟 : Γ₁ ⇒ 𝒜`. -/
-def Contraction_ctx [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (hC : 𝖢 ∈ σ 𝒜.1) (𝒟 : Γ₁ ⇒ 𝒜)
+def Contraction_antecedent [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (h_doi : Γ₁ ≥ₘ 𝒜.mode) (hC : 𝖢 ∈ σ 𝒜.mode) (𝒟 : Γ₁ ⇒ 𝒜)
   (ℰ : ((Γ₁ + Γ₁) + Γ₂) ⇒ 𝒞) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
   have h_eq : (𝒟.getList : Multiset (MFormula M)) = Γ₁ := getList_eq 𝒟
-  have h : ∀ x ∈ 𝒟.getList, 𝖢 ∈ σ x.1 := fun x hx =>
+  have h : ∀ x ∈ 𝒟.getList, 𝖢 ∈ σ x.mode := fun x hx =>
     σ.monotone (h_doi x (h_eq ▸ Multiset.mem_coe.mpr hx)) hC
   rw [← h_eq] at ℰ ⊢
   exact Contraction' 𝒟.getList h ℰ
@@ -177,24 +180,32 @@ def Contraction_ctx [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Mult
 /-- Every `Identity` rule in `𝒟` is applied only to an atomic proposition. -/
 @[simp]
 def isAtomic_Id {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} : (Γ ⇒ 𝒞) → Prop
-  | .Identity (𝒜 := 𝒜) => 𝒜.2.isAtomic
-  | .Zero_L (zero := _) _ | .Top_R (top := _) _ | .One_R (one := _) => True
+  | .Identity (𝒜 := 𝒜) => 𝒜.formula.isAtomic
+  | .Zero_L (zero := _) _
+  | .Top_R (top := _) _
+  | .One_R (one := _)
+    => True
   | .Weakening _ 𝒟 | .Contraction _ 𝒟
   | .Plus_R_1 (plus := _) 𝒟 | .Plus_R_2 (plus := _) 𝒟
   | .With_L_1 (with_ := _) 𝒟 | .With_L_2 (with_ := _) 𝒟
-  | .Tensor_L (tensor := _) 𝒟 | .One_L (one := _) 𝒟 | .Imp_R (imp := _) 𝒟
+  | .Tensor_L (tensor := _) 𝒟
+  | .One_L (one := _) 𝒟
+  | .Imp_R (imp := _) 𝒟
   | .Down_L (down := _) 𝒟 | .Down_R (down := _) _ 𝒟
-  | .Up_L (up := _) _ 𝒟 | .Up_R (up := _) 𝒟 => 𝒟.isAtomic_Id
-  | .Plus_L (plus := _) 𝒟₁ 𝒟₂ | .With_R (with_ := _) 𝒟₁ 𝒟₂
+  | .Up_L (up := _) _ 𝒟 | .Up_R (up := _) 𝒟
+    => 𝒟.isAtomic_Id
+  | .Plus_L (plus := _) 𝒟₁ 𝒟₂
+  | .With_R (with_ := _) 𝒟₁ 𝒟₂
   | .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂
-  | .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂ => 𝒟₁.isAtomic_Id ∧ 𝒟₂.isAtomic_Id
+  | .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂
+    => 𝒟₁.isAtomic_Id ∧ 𝒟₂.isAtomic_Id
 
 end Derivation
 
 inductive SubDerivation : MDerivation M → MDerivation M → Prop where
-| weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖶 ∈ σ 𝒜.1) (𝒟 : Γ ⇒ 𝒞) :
+| weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖶 ∈ σ 𝒜.mode) (𝒟 : Γ ⇒ 𝒞) :
   SubDerivation ⟨Γ, 𝒞, 𝒟⟩ ⟨𝒜 ::ₘ Γ, 𝒞, .Weakening h 𝒟⟩
-| contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖢 ∈ σ 𝒜.1)
+| contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} (h : 𝖢 ∈ σ 𝒜.mode)
   (𝒟 : (𝒜 ::ₘ 𝒜 ::ₘ Γ) ⇒ 𝒞) :
   SubDerivation ⟨𝒜 ::ₘ 𝒜 ::ₘ Γ, 𝒞, 𝒟⟩ ⟨𝒜 ::ₘ Γ, 𝒞, .Contraction h 𝒟⟩
 | plus_L_1 {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
@@ -256,7 +267,7 @@ inductive SubDerivation : MDerivation M → MDerivation M → Prop where
   {Γ : Multiset (MFormula M)} (side : Γ ≥ₘ l) (𝒟 : Γ ⇒ ⟨l, A⟩) :
   SubDerivation ⟨Γ, ⟨l, A⟩, 𝒟⟩ ⟨Γ, ⟨m, Down h A⟩, .Down_R (down := down) side 𝒟⟩
 | up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {𝒞 : MFormula M}
-  {Γ : Multiset (MFormula M)} (side : l ≥ 𝒞.1) (𝒟 : (⟨l, A⟩ ::ₘ Γ) ⇒ 𝒞) :
+  {Γ : Multiset (MFormula M)} (side : l ≥ 𝒞.mode) (𝒟 : (⟨l, A⟩ ::ₘ Γ) ⇒ 𝒞) :
   SubDerivation ⟨⟨l, A⟩ ::ₘ Γ, 𝒞, 𝒟⟩ ⟨⟨m, Up h A⟩ ::ₘ Γ, 𝒞, .Up_L (up := up) side 𝒟⟩
 | up_R {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {Γ : Multiset (MFormula M)}
   (𝒟 : Γ ⇒ ⟨l, A⟩) :
@@ -265,49 +276,62 @@ inductive SubDerivation : MDerivation M → MDerivation M → Prop where
 infix:50 " ≺ᴰᴱ " => SubDerivation
 scoped infix:50 " ≺ᴰ " => SubDerivation
 
-private def MDerivation.premises :
-  MDerivation M → List (MDerivation M)
-| ⟨_, _, .Identity⟩ | ⟨_, _, .Zero_L (zero := _) _⟩
-| ⟨_, _, .Top_R (top := _) _⟩ | ⟨_, _, .One_R (one := _)⟩ => []
-| ⟨_, _, .Weakening _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Contraction _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Plus_L (plus := _) 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
-| ⟨_, _, .Plus_R_1 (plus := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Plus_R_2 (plus := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .With_L_1 (with_ := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .With_L_2 (with_ := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .With_R (with_ := _) 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
-| ⟨_, _, .Tensor_L (tensor := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
-| ⟨_, _, .One_L (one := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂⟩ => [⟨_, _, 𝒟₁⟩, ⟨_, _, 𝒟₂⟩]
-| ⟨_, _, .Imp_R (imp := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Down_L (down := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Down_R (down := _) _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Up_L (up := _) _ 𝒟⟩ => [⟨_, _, 𝒟⟩]
-| ⟨_, _, .Up_R (up := _) 𝒟⟩ => [⟨_, _, 𝒟⟩]
+namespace SubDerivation
 
-private lemma subDerivation_mem_premises
-  {x y : MDerivation M} (h : x ≺ᴰ y) : x ∈ y.premises := by
-  cases h <;> simp [MDerivation.premises]
+private def holdsOnPremises (P : MDerivation M → Prop) :
+  MDerivation M → Prop
+| ⟨_, _, .Identity⟩
+| ⟨_, _, .Zero_L (zero := _) _⟩
+| ⟨_, _, .Top_R (top := _) _⟩
+| ⟨_, _, .One_R (one := _)⟩
+  => True
+| ⟨_, _, .Weakening _ 𝒟⟩
+| ⟨_, _, .Contraction _ 𝒟⟩
+| ⟨_, _, .Plus_R_1 (plus := _) 𝒟⟩
+| ⟨_, _, .Plus_R_2 (plus := _) 𝒟⟩
+| ⟨_, _, .With_L_1 (with_ := _) 𝒟⟩
+| ⟨_, _, .With_L_2 (with_ := _) 𝒟⟩
+| ⟨_, _, .Tensor_L (tensor := _) 𝒟⟩
+| ⟨_, _, .One_L (one := _) 𝒟⟩
+| ⟨_, _, .Imp_R (imp := _) 𝒟⟩
+| ⟨_, _, .Down_L (down := _) 𝒟⟩
+| ⟨_, _, .Down_R (down := _) _ 𝒟⟩
+| ⟨_, _, .Up_L (up := _) _ 𝒟⟩
+| ⟨_, _, .Up_R (up := _) 𝒟⟩
+  => P ⟨_, _, 𝒟⟩
+| ⟨_, _, .Plus_L (plus := _) 𝒟₁ 𝒟₂⟩
+| ⟨_, _, .With_R (with_ := _) 𝒟₁ 𝒟₂⟩
+| ⟨_, _, .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂⟩
+| ⟨_, _, .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂⟩
+  => P ⟨_, _, 𝒟₁⟩ ∧ P ⟨_, _, 𝒟₂⟩
 
-lemma acc_subDerivation
+private lemma of_holdsOnPremises
+  {P : MDerivation M → Prop} {𝒟' 𝒟 : MDerivation M}
+  (h : 𝒟' ≺ᴰ 𝒟) (h𝒟 : holdsOnPremises P 𝒟) : P 𝒟' := by
+  cases h <;>
+  dsimp only [holdsOnPremises] at h𝒟 <;>
+  first | exact h𝒟 | exact h𝒟.1 | exact h𝒟.2
+
+lemma acc
   {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} (𝒟 : Γ ⇒ 𝒞) :
-  Acc (SubDerivation (M := M)) ⟨Γ, 𝒞, 𝒟⟩ := by
-  induction 𝒟 <;> refine ⟨_, fun y h => ?_⟩ <;>
-    have hm := subDerivation_mem_premises h <;>
-    simp only [MDerivation.premises, List.mem_cons, List.not_mem_nil, or_false] at hm <;>
-    (try (rwa [hm])) <;>
-    (rcases hm with rfl | rfl <;> assumption)
+  Acc SubDerivation ⟨Γ, 𝒞, 𝒟⟩ := by
+  induction 𝒟 <;>
+  constructor <;>
+  intro _ h <;>
+  refine h.of_holdsOnPremises ?_ <;>
+  dsimp only [holdsOnPremises] <;>
+  first | assumption | constructor <;> assumption
 
-lemma wf_subDerivation :
+lemma wf :
   WellFounded (SubDerivation (M := M)) :=
-  ⟨fun ⟨_, _, 𝒟⟩ => acc_subDerivation 𝒟⟩
+  ⟨fun ⟨_, _, 𝒟⟩ => acc 𝒟⟩
 
-instance instWFSubDerivation :
+instance instWF :
   WellFoundedRelation (MDerivation M) where
   rel := SubDerivation
-  wf := wf_subDerivation
+  wf := wf
+
+end SubDerivation
 
 /-- Sequent derivation for ADJE with cut over `Multiset`. -/
 inductive Derivation' :
@@ -317,9 +341,9 @@ Multiset (MFormula M) → MFormula M → Type where
   Derivation' {𝒜} 𝒜
 /- Structural -/
 | Weakening {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝖶 ∈ σ 𝒜.1) → Derivation' Γ 𝒞 → Derivation' (𝒜 ::ₘ Γ) 𝒞
+  (h : 𝖶 ∈ σ 𝒜.mode) → Derivation' Γ 𝒞 → Derivation' (𝒜 ::ₘ Γ) 𝒞
 | Contraction {𝒜 𝒞 : MFormula M} {Γ : Multiset (MFormula M)} :
-  (h : 𝖢 ∈ σ 𝒜.1) → Derivation' (𝒜 ::ₘ 𝒜 ::ₘ Γ) 𝒞 → Derivation' (𝒜 ::ₘ Γ) 𝒞
+  (h : 𝖢 ∈ σ 𝒜.mode) → Derivation' (𝒜 ::ₘ 𝒜 ::ₘ Γ) 𝒞 → Derivation' (𝒜 ::ₘ Γ) 𝒞
 /- Plus and Zero (NOTE: Γ : List (MFormula M) and explicit for Zero_L) -/
 | Plus_L {m : M} [plus : Allow (𝒪 m).plus] {A B : Formula m} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
@@ -371,30 +395,30 @@ Multiset (MFormula M) → MFormula M → Type where
   (side : Γ ≥ₘ l) → Derivation' Γ ⟨l, A⟩ → Derivation' Γ ⟨m, Down h A⟩
 | Up_L {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l} {𝒞 : MFormula M}
   {Γ : Multiset (MFormula M)} :
-  (side : l ≥ 𝒞.1) → Derivation' (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation' (⟨m, Up h A⟩ ::ₘ Γ) 𝒞
+  (side : l ≥ 𝒞.mode) → Derivation' (⟨l, A⟩ ::ₘ Γ) 𝒞 → Derivation' (⟨m, Up h A⟩ ::ₘ Γ) 𝒞
 | Up_R {l m : M} [up : Allow (𝒪 m).up] {h : l ≤ m} {A : Formula l}
   {Γ : Multiset (MFormula M)} :
   Derivation' Γ ⟨l, A⟩ → Derivation' Γ ⟨m, Up h A⟩
 /- Cut -/
 | Cut {𝒜 𝒞 : MFormula M} (Γ₁ Γ₂ : Multiset (MFormula M)) :
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) → (h_mk : 𝒜.1 ≥ 𝒞.1) →
+  (h_doi : Γ₁ ≥ₘ 𝒜.mode) → (h_mk : 𝒜.mode ≥ 𝒞.mode) →
   Derivation' Γ₁ 𝒜 → Derivation' (𝒜 ::ₘ Γ₂) 𝒞 → Derivation' (Γ₁ + Γ₂) 𝒞
 
 infix:45 " ⇒ᴱᶜᵘᵗ " => Derivation'
 scoped infix:45 " ⇒ᶜᵘᵗ " => Derivation'
 
-/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.1`)
+/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.mode`)
 together with a cut-free derivation `Γ ⇒ 𝒞`. -/
 def Provable (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ 𝒞)
+  Γ ≥ₘ 𝒞.mode ∧ Nonempty (Γ ⇒ 𝒞)
 
 infix:45 " ⊢ᴱ " => Provable
 scoped infix:45 " ⊢ " => Provable
 
-/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.1`)
+/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.mode`)
 together with a derivation `Γ ⇒ᶜᵘᵗ 𝒞`. -/
 def Provable' (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ᶜᵘᵗ 𝒞)
+  Γ ≥ₘ 𝒞.mode ∧ Nonempty (Γ ⇒ᶜᵘᵗ 𝒞)
 
 infix:45 " ⊢ᴱᶜᵘᵗ " => Provable'
 scoped infix:45 " ⊢ᶜᵘᵗ " => Provable'

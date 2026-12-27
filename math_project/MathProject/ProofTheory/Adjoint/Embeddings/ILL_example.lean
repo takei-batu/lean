@@ -161,7 +161,7 @@ private def ex_cut_plus :
   ({⟨L, pL⟩} : Multiset (MFormula ILLMode)) ⇒ᶜᵘᵗ ⟨L, qL.Plus pL⟩ := by
   rw [← Multiset.add_zero ({⟨L, pL⟩} : Multiset (MFormula ILLMode))]
   refine Cut (𝒜 := ⟨L, pL.Plus qL⟩) (𝒞 := ⟨L, qL.Plus pL⟩) {⟨L, pL⟩} 0 ?_ le_rfl ?_ ?_
-  · intro x _; cases x.1 <;> trivial
+  · intro x _; cases x.mode <;> trivial
   · exact Plus_R_1 Identity
   · exact Plus_L (Plus_R_2 Identity) (Plus_R_1 Identity)
 
@@ -173,7 +173,7 @@ private def ex_cut_tensor :
   ({⟨L, pL⟩, ⟨L, qL⟩} : Multiset (MFormula ILLMode)) ⇒ᶜᵘᵗ ⟨L, qL.Tensor pL⟩ := by
   rw [← Multiset.add_zero ({⟨L, pL⟩, ⟨L, qL⟩} : Multiset (MFormula ILLMode))]
   refine Cut (𝒜 := ⟨L, pL.Tensor qL⟩) (𝒞 := ⟨L, qL.Tensor pL⟩) {⟨L, pL⟩, ⟨L, qL⟩} 0 ?_ le_rfl ?_ ?_
-  · intro x _; cases x.1 <;> trivial
+  · intro x _; cases x.mode <;> trivial
   · exact Tensor_R (m := L) {⟨L, pL⟩} {⟨L, qL⟩} Identity Identity
   · apply Tensor_L
     rw [Multiset.cons_swap]
@@ -200,7 +200,7 @@ private def ex_cut_shift :
 
 /-- Cut-free provability via `Cut_Elimination`: `p ⊢ q ⊕ p`. -/
 example : ({⟨L, pL⟩} : Multiset (MFormula ILLMode)) ⊢ ⟨L, qL.Plus pL⟩ :=
-  Cut_Elimination.mpr ⟨by intro x _; cases x.1 <;> trivial, ⟨ex_cut_plus⟩⟩
+  Cut_Elimination.mpr ⟨by intro x _; cases x.mode <;> trivial, ⟨ex_cut_plus⟩⟩
 
 end CutTest
 

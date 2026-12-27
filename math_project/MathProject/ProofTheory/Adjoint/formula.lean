@@ -20,7 +20,10 @@ inductive Formula : M → Type where
   | Down   {l m : M} [down : Allow (𝒪 m).down]   : m ≤ l → Formula l → Formula m
 
 /- tuple Formula and Mode -/
-abbrev MFormula (M : Type) [Preorder M] [HasOperator M] := Σ m : M, Formula m
+@[pp_using_anonymous_constructor]
+structure MFormula (M : Type) [Preorder M] [HasOperator M] where
+  mode : M
+  formula : Formula mode
 
 namespace Formula
 open List Multiset Formula
@@ -91,6 +94,11 @@ def decEq {m : M} [DecidableEq M] : (φ ψ : Formula m) → Decidable (φ = ψ) 
     exact isFalse (fun h => by cases h)
 instance {m : M} [DecidableEq M] : DecidableEq (Formula m) := decEq
 
+instance [DecidableEq M] : DecidableEq (MFormula M) := fun a b =>
+  decidable_of_iff
+    ((⟨a.mode, a.formula⟩ : Σ m : M, Formula m) = ⟨b.mode, b.formula⟩)
+    (by cases a; cases b; exact ⟨fun h => by cases h; rfl, fun h => by cases h; rfl⟩)
+
 /- general Plus -/
 def Plus_n {m : M} [zero : Allow (𝒪 m).zero] [plus : Allow (𝒪 m).plus] (ℱ : List (Formula m)) :
   Formula m :=
@@ -147,9 +155,9 @@ instance [ToString M] : ToString (MFormula M) where
 --   rw[hideMode]
 --   sorry
 
-/-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k`. -/
+/-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k`. -/
 abbrev MDoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
-  ∀ 𝒜 ∈ Γ, 𝒜.1 ≥ k
+  ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k
 
 infix:50 " ≥ₘ " => MDoI
 
@@ -160,24 +168,24 @@ variable {m k : M} {φ : MFormula M} {Γ Γ₁ Γ₂ : Multiset (MFormula M)}
 lemma zero : (0 : Multiset (MFormula M)) ≥ₘ m :=
   fun x hx => absurd hx (Multiset.notMem_zero x)
 
-lemma singleton (hφ : φ.1 ≥ m) : ({φ} : Multiset (MFormula M)) ≥ₘ m := by
+lemma singleton (hφ : φ.mode ≥ m) : ({φ} : Multiset (MFormula M)) ≥ₘ m := by
   intro x hx
   rw [Multiset.mem_singleton.mp hx]
   exact hφ
 
-lemma head (h : (φ ::ₘ Γ) ≥ₘ m) : φ.1 ≥ m :=
+lemma head (h : (φ ::ₘ Γ) ≥ₘ m) : φ.mode ≥ m :=
   h φ (Multiset.mem_cons_self φ Γ)
 
 lemma of_cons (h : (φ ::ₘ Γ) ≥ₘ m) : Γ ≥ₘ m :=
   fun x hx => h x (Multiset.mem_cons_of_mem hx)
 
-lemma cons (hφ : φ.1 ≥ m) (hΓ : Γ ≥ₘ m) : (φ ::ₘ Γ) ≥ₘ m := by
+lemma cons (hφ : φ.mode ≥ m) (hΓ : Γ ≥ₘ m) : (φ ::ₘ Γ) ≥ₘ m := by
   intro x hx
   rcases Multiset.mem_cons.mp hx with rfl | hx
   · exact hφ
   · exact hΓ x hx
 
-lemma cons_iff : (φ ::ₘ Γ) ≥ₘ m ↔ φ.1 ≥ m ∧ Γ ≥ₘ m :=
+lemma cons_iff : (φ ::ₘ Γ) ≥ₘ m ↔ φ.mode ≥ m ∧ Γ ≥ₘ m :=
   ⟨fun h => ⟨h.head, h.of_cons⟩, fun ⟨hφ, hΓ⟩ => cons hφ hΓ⟩
 
 lemma of_add_left (h : (Γ₁ + Γ₂) ≥ₘ m) : Γ₁ ≥ₘ m :=
@@ -248,12 +256,16 @@ inductive SubFormula {M : Type} [Preorder M] [HasOperator M] : MFormula M → MF
 | up   {k m : M} [Allow (𝒪 m).up]   (h : k ≤ m) (A : Formula k) : SubFormula ⟨k, A⟩ ⟨m, .Up h A⟩
 | down {m l : M} [Allow (𝒪 m).down] (h : m ≤ l) (A : Formula l) : SubFormula ⟨l, A⟩ ⟨m, .Down h A⟩
 
-infix:50 "≺ᶠ" => SubFormula
+infix:50 " ≺ᶠ " => SubFormula
 
 /-- Every formula is accessible under `SubFormula`. -/
 lemma acc_subFormula {m : M} (φ : Formula m) :
   Acc (SubFormula (M := M)) ⟨m, φ⟩ := by
-  induction φ <;> refine ⟨_, fun _ h => ?_⟩ <;> cases h <;> assumption
+  induction φ <;>
+  constructor <;>
+  intro y h <;>
+  cases h <;>
+  assumption
 
 /-- `SubFormula` is well-founded on `MFormula M`. -/
 lemma wf_subFormula : WellFounded (SubFormula (M := M)) :=

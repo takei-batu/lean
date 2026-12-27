@@ -55,24 +55,24 @@ variable [HasOperator M] {𝒜 𝒞 : MFormula M} {Γ Γ₁ Γ₂ : Multiset (MF
 
 /-- If `n + 1 ≥ 2`, `n + 1 ∈ μ m`, and `Γ ≥ₘ m`, then every formula in `Γ` admits contraction. -/
 lemma contraction_of_mu (h : n + 1 ≥ 2) {m : M} (side : n + 1 ∈ μ m) (h_doi : Γ ≥ₘ m) :
-  ∀ x ∈ Γ, 𝖢 ∈ σ x.1 := by
+  ∀ x ∈ Γ, 𝖢 ∈ σ x.mode := by
   have hC : 𝖢 ∈ σ m := (iff_two h m).mp side
   intro x hx
   exact σ.monotone (h_doi x hx) hC
 
 /-- Contraction by `n` times on `𝒜`. -/
-def Contraction_n (n : ℕ) (h : n + 1 ∈ μ 𝒜.1)
+def Contraction_n (n : ℕ) (h : n + 1 ∈ μ 𝒜.mode)
   (ℰ : (replicate (n + 1) 𝒜 + Γ) ⇒ 𝒞) :
   (𝒜 ::ₘ Γ) ⇒ 𝒞 := by
   match n with
   | 0 => exact ℰ
   | n + 1 =>
     have h2 : n + 2 ≥ 2 := by omega
-    have hC : 𝖢 ∈ σ 𝒜.1 := (iff_two h2 𝒜.1).mp h
+    have hC : 𝖢 ∈ σ 𝒜.mode := (iff_two h2 𝒜.mode).mp h
     rw [replicate_succ, cons_add, replicate_succ, cons_add] at ℰ
     have ℰ' : (𝒜 ::ₘ (replicate n 𝒜 + Γ)) ⇒ 𝒞 := Contraction hC ℰ
     rw [← cons_add, ← replicate_succ] at ℰ'
-    exact Contraction_n n (mu_more_than_two h2 𝒜.1 h) ℰ'
+    exact Contraction_n n (mu_more_than_two h2 𝒜.mode h) ℰ'
 
 -- =============================================================================
 -- 1. Rule Classification (`RuleKind`, `leftPrincipal`, `actsOnCut`)
@@ -134,9 +134,9 @@ scoped infix:50 " ≺ᶜᵘᵗ " => Prod.Lex Formula.SubFormula (Prod.Lex SubDer
 
 Implicit: `{n' φ 𝒞' Γ₁' Γ₂' Δ'}` (`n'`, `φ` are not in the goal; pass them or concrete `𝒟'`, `ℰ'`).
 Explicit:
-1. `h_doi' : Γ₁' ≥ₘ φ.1`
-2. `h_mk' : φ.1 ≥ 𝒞'.1`
-3. `h_mu' : n' ∈ μ φ.1`
+1. `h_doi' : Γ₁' ≥ₘ φ.mode`
+2. `h_mk' : φ.mode ≥ 𝒞'.mode`
+3. `h_mu' : n' ∈ μ φ.mode`
 4. `hΔ' : Δ' = replicate n' φ + Γ₂'`
 5. `𝒟' : Γ₁' ⇒ φ`
 6. `ℰ' : Δ' ⇒ 𝒞'`
@@ -148,7 +148,7 @@ Building `h_dec`:
 - Right derivation decreases (`ℰ' ≺ᴰ ℰ`): `.right _ (.right _ <SubDerivation>)` -/
 abbrev CutIH {Δ : Multiset (MFormula M)} (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞) : Type :=
   ∀ {n' φ 𝒞'} {Γ₁' Γ₂' Δ' : Multiset (MFormula M)},
-    Γ₁' ≥ₘ φ.1 → φ.1 ≥ 𝒞'.1 → n' ∈ μ φ.1 → (Δ' = replicate n' φ + Γ₂') →
+    Γ₁' ≥ₘ φ.mode → φ.mode ≥ 𝒞'.mode → n' ∈ μ φ.mode → (Δ' = replicate n' φ + Γ₂') →
     (𝒟' : Γ₁' ⇒ φ) → (ℰ' : Δ' ⇒ 𝒞') →
     (φ, ⟨Γ₁', φ, 𝒟'⟩, ⟨Δ', 𝒞', ℰ'⟩) ≺ᶜᵘᵗ (𝒜, ⟨Γ₁, 𝒜, 𝒟⟩, ⟨Δ, 𝒞, ℰ⟩) →
     (Γ₁' + Γ₂') ⇒ 𝒞'

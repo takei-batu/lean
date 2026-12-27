@@ -102,7 +102,7 @@ flowchart TD
 | [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
 | [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI` API, subformula order | `Formula`, `MFormula`, `decEq`, `MDoI` (`≥ₘ`, 11 lemmas), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate`, `coe_diff_replicate` | Done |
-| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `Provable` (`⊢ᴱ`/`⊢`, includes DoI), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_ctx`/`Contraction_ctx`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`) | Done |
+| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `Provable` (`⊢ᴱ`/`⊢`, includes DoI), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_antecedent`/`Contraction_antecedent`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`) | Done |
 | [ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
 | [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`, 556 lines) | **Done** |
 | [ADJE/Theorems.lean](ADJE/Theorems.lean) | Main metatheorems for ADJE | `DoI_Preservation`, `Cut`, `cut_with`, `cut_free`, `Cut_Elimination`, `atomic_id`, `expand_id`, `Identity_Expansion`, `≼ᶠ`, `≼ᴰᴱ`/`≼ᴰ`, `Subformula_Property` | **Done** |
@@ -120,7 +120,7 @@ flowchart TD
 
 All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorry`s:
 
-- **`n = 0`**: `Weakening_ctx` (directly in `Multicut`)
+- **`n = 0`**: `Weakening_antecedent` (directly in `Multicut`)
 - **Identity (`n + 1`)**: `𝒟_identity`, `ℰ_identity`
 - **`𝒟` Commutative (`n + 1`)**: `𝒟_commutative_struct` (2), `𝒟_commutative_left` (9)
 - **`ℰ` Commutative (`n + 1`)**: `ℰ_commutative_right` (9), `ℰ_commutative_struct` (2), `ℰ_commutative_left` (9)
@@ -133,7 +133,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 
 ### Core & `ADJE/`
 - [x] Mode algebra (`Mode.lean`), mode-indexed formulas (`Formula.lean`), constructive `Multiset.replicate` splitting (`Split.lean`)
-- [x] `ADJE` sequent calculi (cut-free & with cut), `getList`, generalized `Weakening_ctx` / `Contraction_ctx`, `SubDerivation` WF ([ADJE/Basic.lean](ADJE/Basic.lean))
+- [x] `ADJE` sequent calculi (cut-free & with cut), `getList`, generalized `Weakening_antecedent` / `Contraction_antecedent`, `SubDerivation` WF ([ADJE/Basic.lean](ADJE/Basic.lean))
 - [x] Admissibility of Multicut — Theorem 3.1.1 ([ADJE/Multicut.lean](ADJE/Multicut.lean))
 - [x] Declaration of Independence preservation (`DoI_Preservation`), Cut Elimination, Identity Expansion (Theorem 3), and Subformula Property ([ADJE/Theorems.lean](ADJE/Theorems.lean))
 - [x] Namespace isolation (`namespace ADJE`) & dual notations (`⇒ᴱ`/`⇒`, `⊢ᴱ`/`⊢`, `≺ᴰᴱ`/`≺ᴰ`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`)
@@ -158,7 +158,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 1. **Choice-free `Multiset` derivations ([ADJE/Basic.lean](ADJE/Basic.lean))**
    - `Multiset` is a quotient (`Quot`) so `Quot.out` would break computability and `Multiset.induction` only targets `Prop`.
    - Zero-premise rules `Zero_L` and `Top_R` carry an explicit `(Γ : List (MFormula M))` witness, allowing `Derivation.getList` to reconstruct a concrete `List` representative of `Γ` purely structurally (`getList_eq`).
-   - Generalized structural rules `Weakening'` / `Contraction'` operate on `List` and are wrapped as `Weakening_ctx` / `Contraction_ctx` over `Multiset` using `𝒟.getList` + `getList_eq 𝒟`.
+   - Generalized structural rules `Weakening'` / `Contraction'` operate on `List` and are wrapped as `Weakening_antecedent` / `Contraction_antecedent` over `Multiset` using `𝒟.getList` + `getList_eq 𝒟`.
 2. **Constructive context splitting with `Multiset.replicate` ([Split.lean](Split.lean))**
    - *Why `Multiset.replicate n 𝒜 + Γ` over custom `cons_n`*: Once `hΔ : Δ = ...` was decoupled from `ℰ`'s index, propositional `replicate_succ` + `cons_add` became negligible, and switching to `Multiset.replicate` cut `Split.lean` from 131 → 85 lines by reusing Mathlib's `count_replicate`, `replicate_add`, `le_count_iff_replicate_le`, `sub_add_cancel`, `add_cons`, and `ac_rfl` (while `n = 1` remains definitionally `𝒜 ::ₘ Γ` via `rfl`).
    - `splitReplicate` splits `Φ₁ + Φ₂ = replicate n 𝒜 + Γ` computably via `Multiset.count`, and `coe_diff_replicate` recovers `Γ` as `Δ'.diff (List.replicate n 𝒜)` in 0-premise rules (`Zero_L` / `Top_R`) without a custom `erase_n`.
@@ -181,7 +181,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 
 ## 4. Constructivity and Axiom Audit
 
-> **Kernel axioms vs. computational procedures**: `#print axioms` reports `[propext, Classical.choice, Quot.sound]` at the kernel proof-term level, **not** in the proof-transforming procedures themselves. Every `Type`-level algorithm (`Multicut`, `Cut`, `cut_free`, `atomic_id`, `expand_id`, `splitReplicate`, `Derivation.getList`, `Weakening_ctx`, `Contraction_ctx`) is **100% computable** — zero `noncomputable`, zero `Classical.choose` / `Quot.out`, zero `sorry`, zero `grind` / `by classical` in project code — and executes directly under `#eval` ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean)).
+> **Kernel axioms vs. computational procedures**: `#print axioms` reports `[propext, Classical.choice, Quot.sound]` at the kernel proof-term level, **not** in the proof-transforming procedures themselves. Every `Type`-level algorithm (`Multicut`, `Cut`, `cut_free`, `atomic_id`, `expand_id`, `splitReplicate`, `Derivation.getList`, `Weakening_antecedent`, `Contraction_antecedent`) is **100% computable** — zero `noncomputable`, zero `Classical.choose` / `Quot.out`, zero `sorry`, zero `grind` / `by classical` in project code — and executes directly under `#eval` ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean)).
 
 ### Exhaustive Boundary Audit ([Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean))
 
@@ -253,7 +253,7 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 ### `Multiset` & `Quot`
 - **Propositional commutativity**: `{a, b}` parses as `insert a {b}`; use `rw [Multiset.pair_comm]` or `change (a ::ₘ b ::ₘ 0) ⇒ _` before `rw [Multiset.cons_swap]`. (`#eval` erases `Quot.sound` casts cleanly; kernel `rfl` can get stuck on them.)
 - **No `contradiction` on `0 = a ::ₘ s`**: `Multiset` is a `Quot`, not an `inductive` type, so `0` and `::ₘ` are not distinct constructors; close `0 = replicate (n + 1) 𝒜 + Γ₂` with `simp only [replicate_succ, cons_add, zero_ne_cons] at hΔ`.
-- **Dependent elimination on `SubDerivation`**: Direct `cases h` on `h : y ≺ᴰ ⟨Γ, 𝒞, 𝒟⟩` fails due to `Quot` unification; factor via `subDerivation_mem_premises : x ≺ᴰ y → x ∈ y.premises`.
+- **Dependent elimination on `SubDerivation`**: Direct `cases h` on `h : 𝒟' ≺ᴰ ⟨Γ, 𝒞, 𝒟⟩` fails due to `Quot` unification; factor via `SubDerivation.of_holdsOnPremises : 𝒟' ≺ᴰ 𝒟 → SubDerivation.holdsOnPremises P 𝒟 → P 𝒟'`.
 - **Matching on `ℰ` over `Multiset.replicate`**: Decoupling `(hΔ : Δ = replicate n 𝒜 + Γ₂)` from `(ℰ : Δ ⇒ 𝒞)` avoids `Quot` dependent-elimination failures, `generalize`, and `▸` casts.
 
 ### `Multicut`, `CutIH` & `cases`

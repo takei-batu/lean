@@ -41,7 +41,7 @@ structure ReplicateSplit (n : ℕ) (𝒜 : MFormula M) (Γ Φ₁ Φ₂ : Multise
   add_eq : i + j = n
   eq_left : Φ₁ = replicate i 𝒜 + Γ₁'
   eq_right : Φ₂ = replicate j 𝒜 + Γ₂'
-  eq_ctx : Γ = Γ₁' + Γ₂'
+  eq_antecedent : Γ = Γ₁' + Γ₂'
 
 /-- Computably splits `Φ₁ + Φ₂ = replicate n 𝒜 + Γ` into `i + j = n`,
 `Φ₁ = replicate i 𝒜 + Γ₁'`, `Φ₂ = replicate j 𝒜 + Γ₂'`, and `Γ = Γ₁' + Γ₂'`. -/
@@ -64,7 +64,7 @@ def splitReplicate [DecidableEq M] {n : ℕ} (h : Φ₁ + Φ₂ = replicate n �
     add_eq := hij
     eq_left := eqL
     eq_right := eqR
-    eq_ctx := by
+    eq_antecedent := by
       have hsum : replicate n 𝒜 + Γ =
           replicate n 𝒜 + ((Φ₁ - replicate i 𝒜) + (Φ₂ - replicate j 𝒜)) := calc
         replicate n 𝒜 + Γ = Φ₁ + Φ₂ := h.symm

@@ -42,7 +42,7 @@ variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
 /-- One-step bottom-up Declaration of Independence preservation:
 if `d₁ ≺ᴰ d₂` and the conclusion of `d₂` satisfies DoI, then so does `d₁`. -/
 lemma subDerivation_doi {d₁ d₂ : MDerivation M} (h : d₁ ≺ᴰ d₂)
-    (h_doi : d₂.1 ≥ₘ d₂.2.1.1) : d₁.1 ≥ₘ d₁.2.1.1 := by
+  (h_doi : d₂.antecedent ≥ₘ d₂.succedent.mode) : d₁.antecedent ≥ₘ d₁.succedent.mode := by
   cases h <;> dsimp only at h_doi ⊢
   case weakening => exact fun x hx => h_doi x (mem_cons_of_mem hx)
   case contraction =>
@@ -94,15 +94,16 @@ lemma subDerivation_doi {d₁ d₂ : MDerivation M} (h : d₁ ≺ᴰ d₂)
     exact le_trans (by assumption) (h_doi x hx)
 
 /-- Bottom-up Declaration of Independence preservation for ADJE:
-if the conclusion `Γ ⇒ 𝒞` satisfies `Γ ≥ₘ 𝒞.1` (as required by `Γ ⊢ 𝒞`),
-then every subderivation `⟨Γ', 𝒞', 𝒟'⟩ ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩` also satisfies `Γ' ≥ₘ 𝒞'.1`. -/
+if the conclusion `Γ ⇒ 𝒞` satisfies `Γ ≥ₘ 𝒞.mode` (as required by `Γ ⊢ 𝒞`),
+then every subderivation `⟨Γ', 𝒞', 𝒟'⟩ ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩` also satisfies `Γ' ≥ₘ 𝒞'.mode`. -/
 theorem DoI_Preservation
     {Γ Γ' : Multiset (MFormula M)} {𝒞 𝒞' : MFormula M}
     {𝒟 : Γ ⇒ 𝒞} {𝒟' : Γ' ⇒ 𝒞'}
-    (h_doi : Γ ≥ₘ 𝒞.1)
+    (h_doi : Γ ≥ₘ 𝒞.mode)
     (h_sub : (⟨Γ', 𝒞', 𝒟'⟩ : MDerivation M) ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩) :
-    Γ' ≥ₘ 𝒞'.1 := by
-  suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ → d₂.1 ≥ₘ d₂.2.1.1 → d₁.1 ≥ₘ d₁.2.1.1 from
+    Γ' ≥ₘ 𝒞'.mode := by
+  suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ →
+    d₂.antecedent ≥ₘ d₂.succedent.mode → d₁.antecedent ≥ₘ d₁.succedent.mode from
     this h_sub h_doi
   intro d₁ d₂ hsub
   induction hsub with
@@ -120,7 +121,7 @@ variable {Γ : Multiset (MFormula M)} {𝒞 : MFormula M}
 def Cut [DecidableEq M]
   {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (𝒜 ::ₘ Γ₂) ⇒ 𝒞)
-  (h_doi : Γ₁ ≥ₘ 𝒜.1) (h_mk : 𝒜.1 ≥ 𝒞.1) :
+  (h_doi : Γ₁ ≥ₘ 𝒜.mode) (h_mk : 𝒜.mode ≥ 𝒞.mode) :
   (Γ₁ + Γ₂) ⇒ 𝒞 :=
   Multicut (n := 1) h_doi h_mk mu_one rfl 𝒟 ℰ
 
@@ -250,7 +251,7 @@ lemma atomic_id_isAtomic_Id {m : M} (A : Formula m) :
 
 /-- Replace every `Identity` in a cut-free derivation with `atomic_id`. -/
 def expand_id {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} : (Γ ⇒ 𝒞) → (Γ ⇒ 𝒞)
-  | .Identity (𝒜 := 𝒜) => atomic_id 𝒜.2
+  | .Identity (𝒜 := 𝒜) => atomic_id 𝒜.formula
   | .Weakening h 𝒟 => .Weakening h (expand_id 𝒟)
   | .Contraction h 𝒟 => .Contraction h (expand_id 𝒟)
   | .Plus_L (plus := h) 𝒟₁ 𝒟₂ => .Plus_L (plus := h) (expand_id 𝒟₁) (expand_id 𝒟₂)
@@ -296,7 +297,7 @@ variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
 /-- One-step subformula preservation: every formula in the conclusion sequent of an immediate
 subderivation `d₁ ≺ᴰ d₂` is a subformula of some formula in the conclusion sequent of `d₂`. -/
 lemma subDerivation_subFormula {d₁ d₂ : MDerivation M} (h : d₁ ≺ᴰ d₂) :
-    ∀ φ ∈ d₁.2.1 ::ₘ d₁.1, ∃ ψ ∈ d₂.2.1 ::ₘ d₂.1, φ ≼ᶠ ψ := by
+  ∀ φ ∈ d₁.succedent ::ₘ d₁.antecedent, ∃ ψ ∈ d₂.succedent ::ₘ d₂.antecedent, φ ≼ᶠ ψ := by
   intro φ hφ
   cases h <;> dsimp only at hφ ⊢ <;> simp only [mem_cons] at hφ
   case weakening =>
@@ -397,7 +398,7 @@ theorem Subformula_Property
     (h : (⟨Γ', 𝒞', 𝒟'⟩ : MDerivation M) ≼ᴰ ⟨Γ, 𝒞, 𝒟⟩) :
     ∀ φ ∈ 𝒞' ::ₘ Γ', ∃ ψ ∈ 𝒞 ::ₘ Γ, φ ≼ᶠ ψ := by
   suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ →
-      ∀ φ ∈ d₁.2.1 ::ₘ d₁.1, ∃ ψ ∈ d₂.2.1 ::ₘ d₂.1, φ ≼ᶠ ψ from
+    ∀ φ ∈ d₁.succedent ::ₘ d₁.antecedent, ∃ ψ ∈ d₂.succedent ::ₘ d₂.antecedent, φ ≼ᶠ ψ from
     this h
   intro d₁ d₂ hsub
   induction hsub with
