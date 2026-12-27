@@ -60,10 +60,11 @@ flowchart TD
     Focal["Focalization"]
   end
 
-  subgraph Emb_dir["Layer 3: Embeddings/ & Benchmark/"]
+  subgraph Emb_dir["Layer 3: Embeddings/, Benchmark/ & Experiments/"]
     ILL["Embeddings/ILL.lean"]
     ILL_Ex["Embeddings/ILL_example.lean"]
     Bench["Benchmark/"]
+    Exp["Experiments/"]
   end
 
   Mode --> Formula
@@ -87,34 +88,84 @@ flowchart TD
   ILL --> ILL_Ex
   ADJE_Thm --> ILL_Ex
   ADJE_MDefs --> Bench
+  ADJE_Basic -.-> Exp
 ```
 
 **Dependency rules:**
 - **Layer 0 (`Core`)**: `Mode.lean` (pure mode algebra), `Formula.lean` (`Formula`, `MFormula`, `MDoI`, `SubFormula`), and `Split.lean` (`Multiset.replicate` splitting) are shared across all calculi and models.
 - **Layer 1 (`ADJE/`, `ADJI/`, `ADJF/`)**: Calculi are strictly independent and **never import each other**. Internal metatheorems (e.g., Cut Elimination, Identity Expansion, Subformula Property) stay inside their own calculus directory.
 - **Layer 2 (Cross-calculus bridges)**: Soundness & Completeness between calculi (`ADJE ↔ ADJI`, Focalization) live above Layer 1 so the dependency graph stays strictly acyclic.
-- **Layer 3 (`Embeddings/`, `Benchmark/`)**: Concrete mode models (`Embeddings/ILL.lean`, etc.) depend only on `Mode.lean`; examples and logic embeddings import whichever calculus they target.
+- **Layer 3 (`Embeddings/`, `Benchmark/`, `Experiments/`)**: Concrete mode models (`Embeddings/ILL.lean`, etc.) depend only on `Mode.lean`; examples, benchmarks, and alternative algorithm experiments import whichever calculus layer they target.
 
 ### File Overview
+
+<details open>
+<summary><strong>Layer 0: Core</strong> — <code>Mode.lean</code>, <code>Formula.lean</code>, <code>Split.lean</code> (3 files · Done)</summary>
 
 | File | Role | Key Exports | Status |
 |---|---|---|---|
 | [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
-| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI` API, subformula order | `Formula`, `MFormula`, `decEq`, `MDoI` (`≥ₘ`, 11 lemmas), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
+| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI` API, subformula order | `Formula`, `MFormula` (`mode`/`formula`), `decEq`, `MDoI` (`≥ₘ`, 11 lemmas), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate`, `coe_diff_replicate` | Done |
-| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `Provable` (`⊢ᴱ`/`⊢`, includes DoI), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_antecedent`/`Contraction_antecedent`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`) | Done |
+
+</details>
+
+<details open>
+<summary><strong>Layer 1: <code>ADJE/</code></strong> — Explicit structural rules (4 files · Done)</summary>
+
+| File | Role | Key Exports | Status |
+|---|---|---|---|
+| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `MDerivation` (`antecedent`/`succedent`/`deriv`), `Provable` (`⊢ᴱ`/`⊢`), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_antecedent`/`Contraction_antecedent`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`, `acc`/`wf`) | Done |
 | [ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
-| [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`, 556 lines) | **Done** |
+| [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`) | **Done** |
 | [ADJE/Theorems.lean](ADJE/Theorems.lean) | Main metatheorems for ADJE | `DoI_Preservation`, `Cut`, `cut_with`, `cut_free`, `Cut_Elimination`, `atomic_id`, `expand_id`, `Identity_Expansion`, `≼ᶠ`, `≼ᴰᴱ`/`≼ᴰ`, `Subformula_Property` | **Done** |
+
+</details>
+
+<details>
+<summary><strong>Layer 1: <code>ADJI/</code> &amp; <code>ADJF/</code></strong> — Implicit &amp; focused calculi (WIP / Planned)</summary>
+
+| File | Role | Key Exports | Status |
+|---|---|---|---|
 | [ADJI/ADJI.lean](ADJI/ADJI.lean) | Implicit structural calculus (`ADJI`) | — | WIP |
+| `ADJF/` | Focused calculus (`ADJF`) | — | Planned |
+
+</details>
+
+<details>
+<summary><strong>Layer 3: <code>Embeddings/</code></strong> — Concrete mode models &amp; examples (2 files · Done)</summary>
+
+| File | Role | Key Exports | Status |
+|---|---|---|---|
 | [Embeddings/ILL.lean](Embeddings/ILL.lean) | Concrete ILL mode model (`!A := ↓↑A`) | `ILLMode` (`L ≤ U`), `HasSigma`/`HasOperator`/`ToString` instances | Done |
 | [Embeddings/ILL_example.lean](Embeddings/ILL_example.lean) | ILL examples, `!` properties & computability checks | `ILLMode` derivations, cut examples, `#eval` tests (`getList`, `cut_free`), `bang` (`!`) rules & Seely iso | Done |
-| [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) | Isolated `cases` vs `match` benchmark | 6 strategies (single / sequential / parallel, `#bench` / `#skip`) | Reference |
-| [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) | Full `Multicut` (`match` on 8 lemmas) | Per-declaration `#bench` baseline | Reference |
-| [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) | Full `Multicut` (`cases`/`case` throughout) | Per-declaration `#bench` comparison | Reference |
-| [Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean) | Reproducible `Classical.choice` dependency trace | `traceAxiom` via `Lean.collectAxioms` | Reference |
 
-*Archived prototypes (not imported): `wip/`, `wip2/`, `List+Perm/`.*
+</details>
+
+<details>
+<summary><strong>Layer 3: <code>Benchmark/</code></strong> — Performance benchmarks &amp; axiom audit (5 files · Reference)</summary>
+
+| File | Role | Key Exports | Status |
+|---|---|---|---|
+| [Benchmark/Util.lean](Benchmark/Util.lean) | Shared benchmark command elaborators | `#bench`, `#skip` | Done |
+| [Benchmark/MatchVsCase.lean](Benchmark/MatchVsCase.lean) | Isolated `cases` vs `match` benchmark | 6 strategies (single / sequential / parallel, `#bench` / `#skip`) | Reference |
+| [Benchmark/Multicut/Match.lean](Benchmark/Multicut/Match.lean) | Full `Multicut` (`match` on 8 lemmas) | Per-declaration `#bench` baseline | Reference |
+| [Benchmark/Multicut/Cases.lean](Benchmark/Multicut/Cases.lean) | Full `Multicut` (`cases`/`case` throughout) | Per-declaration `#bench` comparison | Reference |
+| [Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean) | Reproducible `Classical.choice` dependency trace | `auditAxiomBoundary` via `Lean.collectAxioms` | Reference |
+
+</details>
+
+<details>
+<summary><strong>Layer 3: <code>Experiments/</code></strong> — Alternative cut algorithms &amp; archived prototypes</summary>
+
+| File / Folder | Role | Key Exports | Status |
+|---|---|---|---|
+| [Experiments/NatMeasure.lean](Experiments/NatMeasure.lean) | `Nat`-measure (`size`) `Multicut` variant | — | Planned |
+| [Experiments/TotalOrder.lean](Experiments/TotalOrder.lean) | Independent total-order `Multiset.sort` variant | — | Planned |
+| `Experiments/ListPerm/` | Archived `List` + `Perm` prototype (not imported) | — | Archived |
+| `Experiments/wip/`, `Experiments/wip2/` | Early development prototypes (not imported) | — | Archived |
+
+</details>
 
 ### Multicut Structure
 
@@ -202,7 +253,7 @@ Dependent `match` on the 21-constructor `Derivation` inductive generates large a
 
 ### 5a. Isolated Cases vs Match
 
-Source: [Benchmark/Benchmark_match_vs_case.lean](Benchmark/Benchmark_match_vs_case.lean) — pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is kept `private` inside the benchmark only for `match_par` where simultaneous matching cannot `subst 𝒜` between `𝒟` and `ℰ`):
+Source: [Benchmark/MatchVsCase.lean](Benchmark/MatchVsCase.lean) — pure 21-constructor splitting into `Unit` (all branches `exact ()`; `OpKind` is kept `private` inside the benchmark only for `match_par` where simultaneous matching cannot `subst 𝒜` between `𝒟` and `ℰ`):
 
 | # | Strategy | Heartbeats | Wall Time | vs `cases` (hb) |
 |---|---|---:|---:|---:|
@@ -217,7 +268,7 @@ Key takeaway: `match` costs **11×–12×** more heartbeats than `cases` for bot
 
 ### 5b. Full Multicut Proof
 
-Source: [Benchmark/Benchmark_Multicut_v1.lean](Benchmark/Benchmark_Multicut_v1.lean) (`match` on 8 lemmas) vs [Benchmark/Benchmark_Multicut_v2.lean](Benchmark/Benchmark_Multicut_v2.lean) (`cases`/`case` throughout + preamble hoisting with `all_goals`):
+Source: [Benchmark/Multicut/Match.lean](Benchmark/Multicut/Match.lean) (`match` on 8 lemmas) vs [Benchmark/Multicut/Cases.lean](Benchmark/Multicut/Cases.lean) (`cases`/`case` throughout + preamble hoisting with `all_goals`):
 
 | Lemma | `v1` (`match`) | `v2` (`cases`) | Speedup (hb) |
 |---|---:|---:|---:|

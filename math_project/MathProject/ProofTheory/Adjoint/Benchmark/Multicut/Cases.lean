@@ -1,27 +1,14 @@
-import Lean.Elab.Command
 import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
+import MathProject.ProofTheory.Adjoint.Benchmark.Util
 
 /-!
-# Admissibility of Multicut in ADJE (Benchmark v2)
+# Admissibility of Multicut in ADJE (Benchmark: `cases`/`case`)
 -/
+
+namespace Benchmark.Multicut.Cases
 
 set_option linter.style.setOption false
 set_option linter.style.maxHeartbeats false
-
-/-- Measure both heartbeats and elaboration time (ms) for a declaration. -/
-local elab "#bench " cmd:command : command => do
-  let hb0 ← IO.getNumHeartbeats
-  let t0 ← IO.monoMsNow
-  try
-    Lean.Elab.Command.elabCommand
-      (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $cmd))
-  finally
-    let hb := ((← IO.getNumHeartbeats) - hb0) / 1000
-    let ms := (← IO.monoMsNow) - t0
-    Lean.logInfo s!"heartbeats: {hb} | time: {ms} ms"
-
-/-- Skip a benchmark declaration without commenting it out. -/
-local elab "#skip " _cmd:command : command => pure ()
 
 open ADJE
 open Formula Derivation Multiset
@@ -40,8 +27,8 @@ def 𝒟_identity
   (hD : 𝒟.ruleKind = .id) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
   subst hΔ
-  match 𝒟 with
-  | Identity => exact Contraction_n n h_mu ℰ
+  cases 𝒟 <;> try simp only [ruleKind, reduceCtorEq] at hD
+  exact Contraction_n n h_mu ℰ
 
 #bench
 def ℰ_identity
@@ -49,12 +36,11 @@ def ℰ_identity
   (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : Δ ⇒ 𝒞)
   (hE : ℰ.ruleKind = .id) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match ℰ with
-  | Identity =>
-    rw [replicate_succ, cons_add] at hΔ
-    have ⟨h𝒞, h0⟩ := (singleton_eq_cons_iff _).mp hΔ
-    have hΓ₂ : Γ₂ = 0 := eq_zero_of_subset_zero (h0 ▸ subset_add_right)
-    simpa [h𝒞, hΓ₂] using 𝒟
+  cases ℰ <;> try simp only [ruleKind, reduceCtorEq] at hE
+  rw [replicate_succ, cons_add] at hΔ
+  have ⟨h𝒞, h0⟩ := (singleton_eq_cons_iff _).mp hΔ
+  have hΓ₂ : Γ₂ = 0 := eq_zero_of_subset_zero (h0 ▸ subset_add_right)
+  simpa [h𝒞, hΓ₂] using 𝒟
 
 -- =============================================================================
 -- 2. Case 2a: Left Commutative (`n + 1`, `𝒟` side)
@@ -68,16 +54,15 @@ def 𝒟_commutative_struct
   (h_D : 𝒟.ruleKind = .struct)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match 𝒟 with
-  | .Weakening (𝒜 := φ) (Γ := Γ₁') hW 𝒟' =>
-    rw[cons_add]
+  cases 𝒟 <;> try simp only [ruleKind, reduceCtorEq] at h_D
+  all_goals rw [cons_add]
+  case Weakening φ Γ₁' hW 𝒟' =>
     refine .Weakening hW ?_
     have h_doi' : Γ₁' ≥ₘ 𝒜.mode := by grind
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .Contraction (𝒜 := φ) (Γ := Γ₁') hC 𝒟' =>
-    rw[cons_add]
+  case Contraction φ Γ₁' hC 𝒟' =>
     refine .Contraction hC ?_
-    simp only [← cons_add]
+    rw [← cons_add, ← cons_add]
     have h_doi' : φ ::ₘ φ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
 
@@ -89,64 +74,58 @@ def 𝒟_commutative_left [DecidableEq M]
   (h_D : 𝒟.ruleKind = .left)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match 𝒟 with
-  | .Plus_L (m := l) (plus := _) (A := α) (B := β) (Γ := Γ₁') 𝒟₁ 𝒟₂ =>
-    rw[cons_add]
-    have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..) -- need grind
+  cases 𝒟 <;> try simp only [ruleKind, reduceCtorEq] at h_D
+  all_goals rw [cons_add]
+  case Plus_L l _ α β Γ₁' 𝒟₁ 𝒟₂ =>
+    have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     have h_doi'' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .Plus_L ?_ ?_
-    all_goals rw[←cons_add]
+    all_goals rw [← cons_add]
     · exact ih h_doi' h_mk h_mu hΔ 𝒟₁ ℰ (by cut_dec)
     · exact ih h_doi'' h_mk h_mu hΔ 𝒟₂ ℰ (by cut_dec)
-  | .Zero_L (m := l) (zero := _) Γ₁' =>
+  case Zero_L l _ Γ₁' =>
     let Γ₂' := ℰ.getList.diff (List.replicate (n + 1) 𝒜)
     have hΓ₂ : Γ₂' = Γ₂ := coe_diff_replicate (by rw [getList_eq, hΔ])
-    rw [cons_add, ← hΓ₂, coe_add]
+    rw [← hΓ₂, coe_add]
     exact Zero_L (m := l) (Γ₁' ++ Γ₂')
-  | .With_L_1 (m := l) (with_ := _) (A := α) (B := β) (Γ := Γ₁') 𝒟' =>
-    rw[cons_add]
-    have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..) -- need grind
+  case With_L_1 l _ α β Γ₁' 𝒟' =>
+    have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .With_L_1 ?_
-    rw[←cons_add]
+    rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .With_L_2 (m := l) (with_ := _) (A := α) (B := β) (Γ := Γ₁') 𝒟' =>
-    rw [cons_add]
+  case With_L_2 l _ α β Γ₁' 𝒟' =>
     have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have h_doi' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .With_L_2 ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .Tensor_L (m := l) (tensor := _) (A := α) (B := β) (Γ := Γ₁') 𝒟' =>
-    rw [cons_add]
+  case Tensor_L l _ α β Γ₁' 𝒟' =>
     have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have h_doi' : ⟨l, α⟩ ::ₘ ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .Tensor_L ?_
     rw [← cons_add, ← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .One_L (m := l) (one := _) (Γ := Γ₁') 𝒟' =>
-    rw [cons_add]
+  case One_L l _ Γ₁' 𝒟' =>
     have h_doi' : Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .One_L ?_
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .Imp_L (m := l) (imp := _) (A := α) (B := β) Φ₁ Φ₂ h₁ 𝒟₁ 𝒟₂ =>
-    rw [cons_add, add_assoc]
+  case Imp_L l _ α β Φ₁ Φ₂ h₁ 𝒟₁ 𝒟₂ =>
+    rw [add_assoc]
     have : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have h_doi' : ⟨l, β⟩ ::ₘ Φ₂ ≥ₘ 𝒜.mode := by grind
     refine .Imp_L _ _ h₁ 𝒟₁ ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟₂ ℰ (by cut_dec)
-  | .Down_L (m := l) (l := r) (down := _) (h := h) (A := α) (Γ := Γ₁') 𝒟' =>
-    rw [cons_add]
+  case Down_L l r _ h α Γ₁' 𝒟' =>
     have hl : l ≥ 𝒜.mode := h_doi _ (mem_cons_self ..)
     have : r ≥ 𝒜.mode := le_trans hl h
     have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     refine .Down_L ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
-  | .Up_L (l := r) (m := l) (up := _) (h := h) (A := α) (Γ := Γ₁') h_side 𝒟' =>
-    rw [cons_add]
+  case Up_L r l _ h α Γ₁' h_side 𝒟' =>
     have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := by grind
     have h_side' : r ≥ 𝒞.mode := le_trans h_mk h_side
     refine .Up_L h_side' ?_
@@ -165,23 +144,23 @@ def ℰ_commutative_right [DecidableEq M]
   (h_E : ℰ.ruleKind = .right)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match ℰ with
-  | .Plus_R_1 (m := k) (plus := _) (A := α) (B := β) ℰ' =>
+  cases ℰ <;> try simp only [ruleKind, reduceCtorEq] at h_E
+  case Plus_R_1 k _ α β ℰ' =>
     refine .Plus_R_1 ?_
     exact ih h_doi h_mk h_mu hΔ 𝒟 ℰ' (by cut_dec)
-  | .Plus_R_2 (m := k) (plus := _) (A := α) (B := β) ℰ' =>
+  case Plus_R_2 k _ α β ℰ' =>
     refine .Plus_R_2 ?_
     exact ih h_doi h_mk h_mu hΔ 𝒟 ℰ' (by cut_dec)
-  | .With_R (m := k) (with_ := _) (A := α) (B := β) ℰ₁ ℰ₂ =>
+  case With_R k _ α β ℰ₁ ℰ₂ =>
     refine .With_R ?_ ?_
     · exact ih h_doi h_mk h_mu hΔ 𝒟 ℰ₁ (by cut_dec)
     · exact ih h_doi h_mk h_mu hΔ 𝒟 ℰ₂ (by cut_dec)
-  | .Top_R (m := k) (top := _) Δ' =>
+  case Top_R k _ Δ' =>
     let Γ₂' := Δ'.diff (List.replicate (n + 1) 𝒜)
     have hΓ₂ : (Γ₂' : Multiset _) = Γ₂ := coe_diff_replicate hΔ
     rw [← getList_eq 𝒟, ← hΓ₂, coe_add]
     exact Top_R (m := k) (𝒟.getList ++ Γ₂')
-  | .Tensor_R (m := k) (tensor := _) (A := α) (B := β) Δ₁ Δ₂ ℰ₁ ℰ₂ =>
+  case Tensor_R k _ α β Δ₁ Δ₂ ℰ₁ ℰ₂ =>
     obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ₂_eq⟩ := splitReplicate hΔ
     subst hΔ₁ hΔ₂
     match i, j with
@@ -209,19 +188,19 @@ def ℰ_commutative_right [DecidableEq M]
       refine Contraction_antecedent h_doi hC 𝒟 ?_
       rw [hΓ₂_eq, add_add_add_comm]
       exact Tensor_R (m := k) _ _ cut_i cut_j
-  | .One_R (m := k) (one := _) =>
+  case One_R =>
     simp only [replicate_succ, cons_add, zero_ne_cons] at hΔ
-  | .Imp_R (m := k) (imp := _) (A := α) (B := β) ℰ' =>
+  case Imp_R k _ α β ℰ' =>
     refine .Imp_R ?_
     rw [← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ, add_cons]) 𝒟 ℰ' (by cut_dec)
-  | .Down_R (m := k) (l := l) (down := _) (h := h) (A := α) h_side ℰ' =>
+  case Down_R k l _ h α h_side ℰ' =>
     have h_mk' : 𝒜.mode ≥ l := h_side 𝒜 (by simp only [hΔ, replicate_succ, cons_add, mem_cons,
       mem_add, true_or])
     have h_side' : Γ₁ + Γ₂ ≥ₘ l := by grind
     refine .Down_R h_side' ?_
     exact ih h_doi h_mk' h_mu hΔ 𝒟 ℰ' (by cut_dec)
-  | .Up_R (l := l) (m := k) (up := _) (h := h) (A := α) ℰ' =>
+  case Up_R l k _ h α ℰ' =>
     have h_mk' : 𝒜.mode ≥ l := le_trans h h_mk
     refine .Up_R ?_
     exact ih h_doi h_mk' h_mu hΔ 𝒟 ℰ' (by cut_dec)
@@ -234,17 +213,15 @@ def ℰ_commutative_struct [DecidableEq M]
   (h_E : ℰ.ruleKind = .struct) (h_ncut : ¬ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match ℰ with
-  | .Weakening (𝒜 := φ) (Γ := Δ') hW ℰ' =>
+  cases ℰ <;> try simp only [ruleKind, reduceCtorEq] at h_E
+  all_goals
     simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
     have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
     rw [hΓ₂, add_cons]
+  case Weakening φ Δ' hW ℰ' =>
     refine .Weakening hW ?_
     exact ih h_doi h_mk h_mu hΔ' 𝒟 ℰ' (by cut_dec)
-  | .Contraction (𝒜 := φ) (Γ := Δ') hC ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case Contraction φ Δ' hC ℰ' =>
     refine .Contraction hC ?_
     rw [← add_cons, ← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
@@ -257,66 +234,51 @@ def ℰ_commutative_left [DecidableEq M]
   (h_E : ℰ.ruleKind = .left) (h_ncut : ¬ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match ℰ with
-  | .Plus_L (m := l) (plus := _) (A := α) (B := β) (Γ := Δ') ℰ₁ ℰ₂ =>
+  cases ℰ <;> try simp only [ruleKind, reduceCtorEq] at h_E
+  all_goals
     simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
     have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
     rw [hΓ₂, add_cons]
+  case Plus_L l _ α β Δ' ℰ₁ ℰ₂ =>
     refine .Plus_L ?_ ?_
     all_goals rw [← add_cons]
     · exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ₁ (by cut_dec)
     · exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ₂ (by cut_dec)
-  | .Zero_L (m := l) (zero := _) Δ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
+  case Zero_L l _ Δ' =>
     let Γ₂' := Δ'.diff (List.replicate (n + 1) 𝒜)
     have hΓe : Γ₂' = Γ₂.erase ⟨l, Formula.Zero⟩ := coe_diff_replicate hΔ'
-    rw [hΓ₂, add_cons, ← getList_eq 𝒟, ← hΓe, coe_add]
+    rw [← getList_eq 𝒟, ← hΓe, coe_add]
     exact Zero_L (m := l) (𝒟.getList ++ Γ₂')
-  | .With_L_1 (m := l) (with_ := _) (A := α) (B := β) (Γ := Δ') ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case With_L_1 l _ α β Δ' ℰ' =>
     refine .With_L_1 ?_
     rw [← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
-  | .With_L_2 (m := l) (with_ := _) (A := α) (B := β) (Γ := Δ') ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case With_L_2 l _ α β Δ' ℰ' =>
     refine .With_L_2 ?_
     rw [← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
-  | .Tensor_L (m := l) (tensor := _) (A := α) (B := β) (Γ := Δ') ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case Tensor_L l _ α β Δ' ℰ' =>
     refine .Tensor_L ?_
     rw [← add_cons, ← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
-  | .One_L (m := l) (one := _) (Γ := Δ') ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case One_L l _ Δ' ℰ' =>
     refine .One_L ?_
     exact ih h_doi h_mk h_mu hΔ' 𝒟 ℰ' (by cut_dec)
-  | .Imp_L (m := l) (imp := _) (A := α) (B := β) Δ₁ Δ₂ side ℰ₁ ℰ₂ =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ₁₂⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ₂_eq⟩ := splitReplicate hΔ₁₂
+  case Imp_L l _ α β Δ₁ Δ₂ side ℰ₁ ℰ₂ =>
+    obtain ⟨i, j, Φ₁, Φ₂, hij, hΔ₁, hΔ₂, hΓ₂_eq⟩ := splitReplicate hΔ'
     subst hΔ₁ hΔ₂
     match i, j with
     | 0, 0 => omega -- contradiction for hij : 0 + 0 = n + 1
     | 0, j + 1 =>
       simp only [replicate_zero, zero_add] at side ℰ₁ hij ih
-      rw [hΓ₂, hΓ₂_eq, add_cons, add_left_comm]
+      rw [hΓ₂_eq, add_left_comm]
       refine Imp_L (m := l) _ _ side ℰ₁ ?_
       rw [← add_cons]
       rw [← hij] at h_mu
       exact ih h_doi h_mk h_mu (add_cons ..).symm 𝒟 ℰ₂ (by cut_dec)
     | i + 1, 0 =>
       simp only [replicate_zero, zero_add] at ℰ₂ ih
-      rw [hΓ₂, hΓ₂_eq, add_cons, ← add_assoc]
+      rw [hΓ₂_eq, ← add_assoc]
       have h_𝒜l : 𝒜.mode ≥ l := side 𝒜 (by simp)
       have side' : Γ₁ + Φ₁ ≥ₘ l := by grind
       refine Imp_L (m := l) _ _ side' ?_ ℰ₂
@@ -333,20 +295,15 @@ def ℰ_commutative_left [DecidableEq M]
         have h_mu_j : j + 1 ∈ μ 𝒜.mode := mu_of_ge_one (by omega) hC
         rw [← add_cons]
         exact ih h_doi h_mk h_mu_j (add_cons ..).symm 𝒟 ℰ₂ (by cut_dec)
+      rw [← add_cons]
       refine Contraction_antecedent h_doi hC 𝒟 ?_
-      rw [hΓ₂, hΓ₂_eq, add_cons, add_add_add_comm]
+      rw [add_cons, hΓ₂_eq, add_add_add_comm]
       exact Imp_L (m := l) _ _ side' cut_i cut_j
-  | .Down_L (m := l) (l := r) (down := _) (h := h) (A := α) (Γ := Δ') ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case Down_L l r _ h α Δ' ℰ' =>
     refine .Down_L ?_
     rw [← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
-  | .Up_L (l := r) (m := l) (up := _) (h := h) (A := α) (Γ := Δ') h_side ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_ncut
-    have ⟨hΓ₂, hΔ'⟩ := replicate_eq_cons_of_ne hΔ h_ncut
-    rw [hΓ₂, add_cons]
+  case Up_L r l _ h α Δ' h_side ℰ' =>
     refine .Up_L h_side ?_
     rw [← add_cons]
     exact ih h_doi h_mk h_mu (by simp only [hΔ', add_cons]) 𝒟 ℰ' (by cut_dec)
@@ -363,16 +320,17 @@ def structural
   (h_struct : ℰ.ruleKind = .struct) (h_cut : ℰ.actsOnCut 𝒜)
   (ih : CutIH 𝒟 ℰ) :
   (Γ₁ + Γ₂) ⇒ 𝒞 := by
-  match ℰ with
-  | .Weakening (𝒜 := φ) (Γ := Δ') hW ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_cut; subst φ
-    rw [replicate_succ, cons_add, cons_inj_right 𝒜] at hΔ
-    have h_mu' : n ∈ μ 𝒜.mode := by simp [hW] at h_mu ⊢; grind
+  cases ℰ <;> try simp only [ruleKind, reduceCtorEq] at h_struct
+  all_goals
+    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_cut
+    subst 𝒜
+  case Weakening φ Δ' hW ℰ' =>
+    rw [replicate_succ, cons_add, cons_inj_right φ] at hΔ
+    have h_mu' : n ∈ μ φ.mode := by simp [hW] at h_mu ⊢; grind
     exact ih h_doi h_mk h_mu' hΔ 𝒟 ℰ' (by cut_dec)
-  | .Contraction (𝒜 := φ) (Γ := Δ') hC ℰ' =>
-    simp only [actsOnCut, leftPrincipal, Option.some.injEq] at h_cut; subst φ
-    rw [←cons_inj_right 𝒜, ←cons_add, ←replicate_succ] at hΔ
-    have h_mu' : n + 2 ∈ μ 𝒜.mode := by rw [iff_two (by omega)]; exact hC
+  case Contraction φ Δ' hC ℰ' =>
+    rw [← cons_inj_right φ, ← cons_add, ← replicate_succ] at hΔ
+    have h_mu' : n + 2 ∈ μ φ.mode := by rw [iff_two (by omega)]; exact hC
     exact ih h_doi h_mk h_mu' hΔ 𝒟 ℰ' (by cut_dec)
 
 -- =============================================================================
@@ -611,3 +569,5 @@ def Multicut [DecidableEq M]
         ℰ_commutative_left h_doi h_mk h_mu hΔ 𝒟 ℰ hE hAct ih
 termination_by (𝒜, (⟨Γ₁, 𝒜, 𝒟⟩ : MDerivation M), (⟨Δ, 𝒞, ℰ⟩ : MDerivation M))
 decreasing_by exact h_dec
+
+end Benchmark.Multicut.Cases

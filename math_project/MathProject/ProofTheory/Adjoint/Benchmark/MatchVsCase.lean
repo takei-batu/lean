@@ -1,5 +1,5 @@
-import Lean.Elab.Command
 import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
+import MathProject.ProofTheory.Adjoint.Benchmark.Util
 
 /-!
 # Heartbeat & Time Benchmarks: `cases` vs `match` (Single / Sequential / Parallel)
@@ -61,25 +61,10 @@ private lemma leftOpKind_of_actsOnCut {ℰ : Γ ⇒ 𝒞} (hL : ℰ.ruleKind = .
 
 end LocalOpKind
 
-namespace Benchmark
+namespace Benchmark.MatchVsCase
 
 set_option linter.style.setOption false
 set_option linter.style.maxHeartbeats false
-
-/-- Measure both heartbeats and elaboration time (ms) for a declaration. -/
-local elab "#bench " cmd:command : command => do
-  let hb0 ← IO.getNumHeartbeats
-  let t0 ← IO.monoMsNow
-  try
-    Lean.Elab.Command.elabCommand
-      (← `(command| set_option Elab.async false in set_option maxHeartbeats 0 in $cmd))
-  finally
-    let hb := ((← IO.getNumHeartbeats) - hb0) / 1000
-    let ms := (← IO.monoMsNow) - t0
-    Lean.logInfo s!"heartbeats: {hb} | time: {ms} ms"
-
-/-- Skip a benchmark declaration without commenting it out. -/
-local elab "#skip " _cmd:command : command => pure ()
 
 variable {M : Type} [Preorder M] [HasSigma M] [HasOperator M]
 variable {𝒜 𝒞 : MFormula M} {Γ Δ : Multiset (MFormula M)}
@@ -246,4 +231,4 @@ def match_par
   | .Down_R (down := _) _ _,       .Down_L (down := _) _ => exact ()
   | .Up_R (up := _) _,             .Up_L (up := _) _ _ => exact ()
 
-end Benchmark
+end Benchmark.MatchVsCase
