@@ -45,9 +45,7 @@ lemma adjunction_mpr (h : {⟨m, A⟩} ⊢ ⟨m, .Up l_le_m B⟩) :
   obtain ⟨doi₁, ⟨𝒟⟩⟩ := h₁
   exact ⟨refl, ⟨.Down_L 𝒟⟩⟩
 
-theorem adjunction :
-  {⟨l, .Down l_le_m A⟩} ⊢ ⟨l, B⟩ ↔
-  {⟨m, A⟩} ⊢ ⟨m, .Up l_le_m B⟩ :=
+theorem adjunction : {⟨l, .Down l_le_m A⟩} ⊢ ⟨l, B⟩ ↔ {⟨m, A⟩} ⊢ ⟨m, .Up l_le_m B⟩ :=
   ⟨adjunction_mp, adjunction_mpr⟩
 
 end ADJE
