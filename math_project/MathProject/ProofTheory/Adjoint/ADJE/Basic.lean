@@ -1,5 +1,5 @@
 import Mathlib.Data.Multiset.Basic
-import MathProject.ProofTheory.Adjoint.Formula
+import MathProject.ProofTheory.Adjoint.DoI
 
 /-!
 # Multiset-based ADJE Derivations (`ADJE`)
@@ -102,7 +102,7 @@ def getList [DecidableEq M]
 | .Plus_L (plus := _) (A := A) (B := B) 𝒟 _ => ⟨_, A.Plus B⟩ :: (getList 𝒟).erase ⟨_, A⟩
 | .Plus_R_1 (plus := _) 𝒟 => getList 𝒟
 | .Plus_R_2 (plus := _) 𝒟 => getList 𝒟
-| .Zero_L (zero := _) Γ => ⟨_, Zero⟩ :: Γ
+| .Zero_L (m := m) (zero := _) Γ => ⟨m, Zero⟩ :: Γ
 | .With_L_1 (with_ := _) (A := A) (B := B) 𝒟 => ⟨_, A.With B⟩ :: (getList 𝒟).erase ⟨_, A⟩
 | .With_L_2 (with_ := _) (A := A) (B := B) 𝒟 => ⟨_, A.With B⟩ :: (getList 𝒟).erase ⟨_, B⟩
 | .With_R (with_ := _) 𝒟₁ _ => getList 𝒟₁
@@ -275,6 +275,11 @@ inductive SubDerivation : MDerivation M → MDerivation M → Prop where
 
 infix:50 " ≺ᴰᴱ " => SubDerivation
 scoped infix:50 " ≺ᴰ " => SubDerivation
+
+/-- Reflexive-transitive closure of `SubDerivation`
+(`d₁` is a subderivation of `d₂`, possibly equal). -/
+infix:50 " ≼ᴰᴱ " => Relation.ReflTransGen SubDerivation
+scoped infix:50 " ≼ᴰ " => Relation.ReflTransGen SubDerivation
 
 namespace SubDerivation
 

@@ -1,7 +1,10 @@
 import MathProject.ProofTheory.Adjoint.ADJE.MulticutDefs
 
 /-!
-# Admissibility of Multicut in ADJE
+# Admissibility of Multicut and Single Cut in ADJE
+
+Constructive proof of Admissibility of Multicut (Theorem 3.1.1, `Multicut`),
+single cut (`Cut`), and provability-level cut admissibility (`Cut_Admissible`).
 -/
 
 namespace ADJE
@@ -55,7 +58,7 @@ def 𝒟_commutative_struct
   case Contraction φ Γ₁' hC 𝒟' =>
     refine .Contraction hC ?_
     rw [← cons_add, ← cons_add]
-    have h_doi' : φ ::ₘ φ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi
+    have h_doi' : φ ::ₘ φ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
 
 def 𝒟_commutative_left [DecidableEq M]
@@ -68,8 +71,8 @@ def 𝒟_commutative_left [DecidableEq M]
   cases 𝒟 <;> try simp only [ruleKind, reduceCtorEq] at h_D
   all_goals rw [cons_add]
   case Plus_L l _ α β Γ₁' 𝒟₁ 𝒟₂ =>
-    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi.of_cons
-    have h_doi'' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi.of_cons
+    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi.of_cons
+    have h_doi'' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi.of_cons
     refine .Plus_L ?_ ?_
     all_goals rw [← cons_add]
     · exact ih h_doi' h_mk h_mu hΔ 𝒟₁ ℰ (by cut_dec)
@@ -80,18 +83,18 @@ def 𝒟_commutative_left [DecidableEq M]
     rw [← hΓ₂, coe_add]
     exact Zero_L (m := l) (Γ₁' ++ Γ₂')
   case With_L_1 l _ α β Γ₁' 𝒟' =>
-    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi.of_cons
+    have h_doi' : ⟨l, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi.of_cons
     refine .With_L_1 ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case With_L_2 l _ α β Γ₁' 𝒟' =>
-    have h_doi' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi.of_cons
+    have h_doi' : ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi.of_cons
     refine .With_L_2 ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Tensor_L l _ α β Γ₁' 𝒟' =>
     have h_doi' : ⟨l, α⟩ ::ₘ ⟨l, β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode :=
-      MDoI.cons h_doi.head (MDoI.cons h_doi.head h_doi.of_cons)
+      DoI.cons h_doi.head (DoI.cons h_doi.head h_doi.of_cons)
     refine .Tensor_L ?_
     rw [← cons_add, ← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
@@ -101,17 +104,17 @@ def 𝒟_commutative_left [DecidableEq M]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Imp_L l _ α β Φ₁ Φ₂ h₁ 𝒟₁ 𝒟₂ =>
     rw [add_assoc]
-    have h_doi' : ⟨l, β⟩ ::ₘ Φ₂ ≥ₘ 𝒜.mode := MDoI.cons h_doi.head h_doi.of_cons.of_add_right
+    have h_doi' : ⟨l, β⟩ ::ₘ Φ₂ ≥ₘ 𝒜.mode := DoI.cons h_doi.head h_doi.of_cons.of_add_right
     refine .Imp_L _ _ h₁ 𝒟₁ ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟₂ ℰ (by cut_dec)
   case Down_L l r _ h α Γ₁' 𝒟' =>
-    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons (le_trans h_doi.head h) h_doi.of_cons
+    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons (le_trans h_doi.head h) h_doi.of_cons
     refine .Down_L ?_
     rw [← cons_add]
     exact ih h_doi' h_mk h_mu hΔ 𝒟' ℰ (by cut_dec)
   case Up_L r l _ h α Γ₁' h_side 𝒟' =>
-    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := MDoI.cons h_side h_doi.of_cons
+    have h_doi' : ⟨r, α⟩ ::ₘ Γ₁' ≥ₘ 𝒜.mode := DoI.cons h_side h_doi.of_cons
     have h_side' : r ≥ 𝒞.mode := le_trans h_mk h_side
     refine .Up_L h_side' ?_
     rw [← cons_add]
@@ -181,7 +184,7 @@ def ℰ_commutative_right [DecidableEq M]
   case Down_R k l _ h α h_side ℰ' =>
     have h_mk' : 𝒜.mode ≥ l := h_side 𝒜 (by simp only [hΔ, replicate_succ, cons_add, mem_cons,
       mem_add, true_or])
-    have h_side' : Γ₁ + Γ₂ ≥ₘ l := (h_doi.mono h_mk').add (hΔ ▸ h_side).of_add_right
+    have h_side' : Γ₁ + Γ₂ ≥ₘ l := (h_doi.trans h_mk').add (hΔ ▸ h_side).of_add_right
     refine .Down_R h_side' ?_
     exact ih h_doi h_mk' h_mu hΔ 𝒟 ℰ' (by cut_dec)
   case Up_R l k _ h α ℰ' =>
@@ -262,14 +265,14 @@ def ℰ_commutative_left [DecidableEq M]
       simp only [replicate_zero, zero_add] at ℰ₂ ih
       rw [hΓ₂_eq, ← add_assoc]
       have h_𝒜l : 𝒜.mode ≥ l := side 𝒜 (by simp)
-      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.mono h_𝒜l).add side.of_add_right
+      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.trans h_𝒜l).add side.of_add_right
       refine Imp_L (m := l) _ _ side' ?_ ℰ₂
       rw [← hij] at h_mu
       exact ih h_doi h_𝒜l h_mu rfl 𝒟 ℰ₁ (by cut_dec)
     | i + 1, j + 1 =>
       have hC : 𝖢 ∈ σ 𝒜.mode := (iff_two (n := n + 1) (by omega) 𝒜.mode).mp h_mu
       have h_𝒜l : 𝒜.mode ≥ l := side 𝒜 (by simp)
-      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.mono h_𝒜l).add side.of_add_right
+      have side' : Γ₁ + Φ₁ ≥ₘ l := (h_doi.trans h_𝒜l).add side.of_add_right
       have cut_i : (Γ₁ + Φ₁) ⇒ ⟨l, α⟩ := by
         have h_mu_i : i + 1 ∈ μ 𝒜.mode := mu_of_ge_one (by omega) hC
         exact ih h_doi h_𝒜l h_mu_i rfl 𝒟 ℰ₁ (by cut_dec)
@@ -549,5 +552,41 @@ def Multicut [DecidableEq M]
         ℰ_commutative_left h_doi h_mk h_mu hΔ 𝒟 ℰ hE hAct ih
 termination_by (𝒜, (⟨Γ₁, 𝒜, 𝒟⟩ : MDerivation M), (⟨Δ, 𝒞, ℰ⟩ : MDerivation M))
 decreasing_by exact h_dec
+
+-- =============================================================================
+-- 7. Single Cut and Admissibility of Cut
+-- =============================================================================
+
+/-- Single cut (special case of `Multicut` at `n = 1`). -/
+def Cut [DecidableEq M]
+  {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (𝒟 : Γ₁ ⇒ 𝒜) (ℰ : (𝒜 ::ₘ Γ₂) ⇒ 𝒞)
+  (h_doi : Γ₁ ≥ₘ 𝒜.mode) (h_mk : 𝒜.mode ≥ 𝒞.mode) :
+  Γ₁ + Γ₂ ⇒ 𝒞 :=
+  Multicut (n := 1) h_doi h_mk mu_one rfl 𝒟 ℰ
+
+/-
+  `Cut_Admissible` uses the `classical` tactic instead of requiring `[DecidableEq M]`
+  and setting `set_option linter.unusedDecidableInType false`.
+  This does not affect the computability of `Multicut` and `Cut`.
+-/
+
+/-- Admissibility of single cut rule (`Γ₁ ⊢ 𝒜 → (𝒜 ::ₘ Γ₂) ⊢ 𝒞 → Γ₁ + Γ₂ ⊢ 𝒞`). -/
+theorem Cut_Admissible
+  {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
+  (h₁ : Γ₁ ⊢ 𝒜) (h₂ : (𝒜 ::ₘ Γ₂) ⊢ 𝒞) :
+  Γ₁ + Γ₂ ⊢ 𝒞 := by
+  obtain ⟨h₁_doi, ⟨𝒟⟩⟩ := h₁
+  obtain ⟨h₂_doi, ⟨ℰ⟩⟩ := h₂
+  obtain ⟨h₃, h₄⟩ := DoI.cons_iff.mp h₂_doi
+  have : Γ₁ ≥ₘ 𝒞.mode := h₁_doi.trans h₃
+  have : Γ₁ + Γ₂ ≥ₘ 𝒞.mode := by
+    rw [DoI.add_iff]; constructor <;> assumption
+  have : Γ₁ + Γ₂ ⇒ 𝒞 := by
+    classical
+    exact Cut 𝒟 ℰ h₁_doi h₃
+  constructor
+  · assumption
+  · use this
 
 end ADJE

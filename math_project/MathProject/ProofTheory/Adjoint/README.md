@@ -2,7 +2,7 @@
 
 Constructive (`Type`-valued, `#eval`-computable, `noncomputable`-free, `Quot.out`-free, `sorry`-free) Lean 4 formalization of **Adjoint Logic** over `Multiset` contexts with mode-dependent operators (`𝒪`) and structural rules (`σ`).
 
-Currently complete for **`ADJE`** (explicit structural rules): Declaration of Independence preservation (`DoI_Preservation`), Admissibility of Multicut (Theorem 3.1.1), Cut Elimination (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴱᶜᵘᵗ 𝒞`), Identity Expansion (Theorem 3), and the Subformula Property — with **`ADJI`**, **`ADJF`**, and **logic embeddings** on the roadmap.
+Currently complete for **`ADJE`** (explicit structural rules): Declaration of Independence preservation (`DoI_Preservation`), Admissibility of Multicut (Theorem 3.1.1) and single cut (`Cut_Admissible`), Cut Elimination (`Γ ⊢ᴱ 𝒞 ↔ Γ ⊢ᴱᶜᵘᵗ 𝒞`), Shift Adjunction (`adjunction`), Identity Expansion (Theorem 3), and the Subformula Property — with **`ADJI`**, **`ADJF`**, and **logic embeddings** on the roadmap.
 
 > **For Japanese readers:** A brief introduction to Adjoint Logic (in Japanese, PDF) is available [here](https://www2.kobe-u.ac.jp/~tk/jp/workshop/proof_theory_2026/proof_theory_2026_Ikadai.pdf).
 
@@ -37,13 +37,19 @@ flowchart TD
   subgraph Core["Layer 0: Core (Shared)"]
     Mode["Mode.lean"]
     Formula["Formula.lean"]
+    DoI["DoI.lean"]
     Split["Split.lean"]
   end
 
   subgraph ADJE_dir["Layer 1: ADJE/ (Explicit Structural Rules)"]
     ADJE_Basic["ADJE/Basic.lean"]
+    ADJE_DoI["ADJE/DoI.lean"]
+    ADJE_IdExp["ADJE/IdExp.lean"]
+    ADJE_SFP["ADJE/SFP.lean"]
     ADJE_MDefs["ADJE/MulticutDefs.lean"]
     ADJE_MC["ADJE/Multicut.lean"]
+    ADJE_Cut["ADJE/CutElim.lean"]
+    ADJE_Adj["ADJE/Adjunction.lean"]
     ADJE_Thm["ADJE/Theorems.lean"]
   end
 
@@ -68,16 +74,26 @@ flowchart TD
   end
 
   Mode --> Formula
+  Formula --> DoI
   Formula --> Split
 
-  Formula --> ADJE_Basic
+  DoI --> ADJE_Basic
+  ADJE_Basic --> ADJE_DoI
+  ADJE_Basic --> ADJE_IdExp
+  ADJE_Basic --> ADJE_SFP
   ADJE_Basic --> ADJE_MDefs
   Split --> ADJE_MDefs
   ADJE_MDefs --> ADJE_MC
-  ADJE_MC --> ADJE_Thm
+  ADJE_MC --> ADJE_Cut
+  ADJE_MC --> ADJE_Adj
+  ADJE_DoI --> ADJE_Thm
+  ADJE_IdExp --> ADJE_Thm
+  ADJE_SFP --> ADJE_Thm
+  ADJE_Cut --> ADJE_Thm
+  ADJE_Adj -.-> ADJE_Thm
 
-  Formula -.-> ADJI
-  Formula -.-> ADJF
+  DoI -.-> ADJI
+  DoI -.-> ADJF
 
   ADJE_Basic -.-> Equiv_EI
   ADJI -.-> Equiv_EI
@@ -87,38 +103,44 @@ flowchart TD
   Mode --> ILL
   ILL --> ILL_Ex
   ADJE_Thm --> ILL_Ex
-  ADJE_MDefs --> Bench
+  ADJE_Thm --> Bench
   ADJE_Basic -.-> Exp
 ```
 
 **Dependency rules:**
-- **Layer 0 (`Core`)**: `Mode.lean` (pure mode algebra), `Formula.lean` (`Formula`, `MFormula`, `MDoI`, `SubFormula`), and `Split.lean` (`Multiset.replicate` splitting) are shared across all calculi and models.
-- **Layer 1 (`ADJE/`, `ADJI/`, `ADJF/`)**: Calculi are strictly independent and **never import each other**. Internal metatheorems (e.g., Cut Elimination, Identity Expansion, Subformula Property) stay inside their own calculus directory.
+- **Layer 0 (`Core`)**: `Mode.lean` (pure mode algebra), `Formula.lean` (`Multiset`-free formulas & `SubFormula`), `DoI.lean` (`Multiset`-based `DoI` / `≥ₘ`), and `Split.lean` (`Multiset.replicate` splitting) are shared across all calculi and models.
+- **Layer 1 (`ADJE/`, `ADJI/`, `ADJF/`)**: Calculi are strictly independent and **never import each other**. Internal metatheorems are split into independent leaf modules (`DoI`, `CutElim`, `Adjunction`, `IdExp`, `SFP`, aggregated by `Theorems.lean`) above `Basic` / `Multicut`.
 - **Layer 2 (Cross-calculus bridges)**: Soundness & Completeness between calculi (`ADJE ↔ ADJI`, Focalization) live above Layer 1 so the dependency graph stays strictly acyclic.
 - **Layer 3 (`Embeddings/`, `Benchmark/`, `Experiments/`)**: Concrete mode models (`Embeddings/ILL.lean`, etc.) depend only on `Mode.lean`; examples, benchmarks, and alternative algorithm experiments import whichever calculus layer they target.
 
 ### File Overview
 
 <details open>
-<summary><strong>Layer 0: Core</strong> — <code>Mode.lean</code>, <code>Formula.lean</code>, <code>Split.lean</code> (3 files · Done)</summary>
+<summary><strong>Layer 0: Core</strong> — <code>Mode.lean</code>, <code>Formula.lean</code>, <code>DoI.lean</code>, <code>Split.lean</code> (4 files · Done)</summary>
 
 | File | Role | Key Exports | Status |
 |---|---|---|---|
-| [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow` | Done |
-| [Formula.lean](Formula.lean) | Mode-indexed formulas, `MDoI` API, subformula order | `Formula`, `MFormula` (`mode`/`formula`), `decEq`, `MDoI` (`≥ₘ`, 11 lemmas), `ToString`, `SubFormula` (`≺ᶠ`), `Formula.isAtomic` | Done |
+| [Mode.lean](Mode.lean) | Abstract mode structure | `StLabel` (`𝖶`, `𝖢`), `HasSigma` (`σ`), `OpSet`/`HasOperator` (`𝒪`), `Allow`, `derive_allow` | Done |
+| [Formula.lean](Formula.lean) | Mode-indexed formulas & subformula order (`Multiset`-free) | `Formula`, `MFormula` (`mode`/`formula`), `decEq`, `ToString`, `SubFormula` (`≺ᶠ`, `≼ᶠ`), `Formula.isAtomic` | Done |
+| [DoI.lean](DoI.lean) | `Multiset` Declaration of Independence API | `DoI` (`≥ₘ`), 14 lemmas (`zero`, `of_singleton`, `singleton`, `singleton_iff`, `head`, `of_cons`, `cons`, `cons_iff`, `of_add_left`, `of_add_right`, `add`, `add_iff`, `refl`, `trans`) | Done |
 | [Split.lean](Split.lean) | Constructive `Multiset.replicate` splitting | `replicate_eq_cons_of_ne`, `ReplicateSplit`, `splitReplicate`, `coe_diff_replicate` | Done |
 
 </details>
 
 <details open>
-<summary><strong>Layer 1: <code>ADJE/</code></strong> — Explicit structural rules (4 files · Done)</summary>
+<summary><strong>Layer 1: <code>ADJE/</code></strong> — Explicit structural rules (9 files · Done)</summary>
 
 | File | Role | Key Exports | Status |
 |---|---|---|---|
-| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `MDerivation` (`antecedent`/`succedent`/`deriv`), `Provable` (`⊢ᴱ`/`⊢`), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_antecedent`/`Contraction_antecedent`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`, `acc`/`wf`) | Done |
+| [ADJE/Basic.lean](ADJE/Basic.lean) | Sequent calculi (`namespace ADJE`), list extraction, structural WF | `Derivation` (`⇒ᴱ`/`⇒`), `Derivation'` (`⇒ᴱᶜᵘᵗ`/`⇒ᶜᵘᵗ`), `MDerivation` (`antecedent`/`succedent`/`deriv`), `Provable` (`⊢ᴱ`/`⊢`), `Provable'` (`⊢ᴱᶜᵘᵗ`/`⊢ᶜᵘᵗ`), `getList`/`getList_eq`, `Weakening'`/`Contraction'`, `Weakening_antecedent`/`Contraction_antecedent`, `isAtomic_Id`, `SubDerivation` (`≺ᴰᴱ`/`≺ᴰ`, `≼ᴰᴱ`/`≼ᴰ`, `acc`/`wf`) | Done |
 | [ADJE/MulticutDefs.lean](ADJE/MulticutDefs.lean) | Data structures & spec for `Multicut` | `μ`, `Contraction_n`, `RuleKind`, `leftPrincipal`, `actsOnCut`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`, `CutIH`, `cut_dec` | Done |
-| [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) | `Multicut` + 11 case lemmas (all `cases`/`case`) | **Done** |
-| [ADJE/Theorems.lean](ADJE/Theorems.lean) | Main metatheorems for ADJE | `DoI_Preservation`, `Cut`, `cut_with`, `cut_free`, `Cut_Elimination`, `atomic_id`, `expand_id`, `Identity_Expansion`, `≼ᶠ`, `≼ᴰᴱ`/`≼ᴰ`, `Subformula_Property` | **Done** |
+| [ADJE/Multicut.lean](ADJE/Multicut.lean) | Admissibility of Multicut (Theorem 3.1.1) & single cut | `Multicut` + 11 case lemmas, `Cut`, `Cut_Admissible` | **Done** |
+| [ADJE/DoI.lean](ADJE/DoI.lean) | Bottom-up DoI preservation | `subDerivation_doi`, `DoI_Preservation` | **Done** |
+| [ADJE/CutElim.lean](ADJE/CutElim.lean) | Cut Elimination (`⇒` ↔ `⇒ᶜᵘᵗ`) | `cut_with`, `cut_free`, `Cut_Elimination` | **Done** |
+| [ADJE/Adjunction.lean](ADJE/Adjunction.lean) | Shift adjunction (`↓ ⊣ ↑`) | `id_down`, `id_up`, `adjunction_mp`, `adjunction_mpr`, `adjunction` | **Done** |
+| [ADJE/IdExp.lean](ADJE/IdExp.lean) | Identity Expansion (Theorem 3) | `atomic_id`, `expand_id`, `Identity_Expansion` | **Done** |
+| [ADJE/SFP.lean](ADJE/SFP.lean) | Subformula Property | `subDerivation_subFormula`, `Subformula_Property` | **Done** |
+| [ADJE/Theorems.lean](ADJE/Theorems.lean) | Re-export barrel for ADJE metatheorems | Re-exports `ADJE.{DoI, CutElim, IdExp, SFP}` (incl. `Multicut`/`Cut`/`Cut_Admissible`) | **Done** |
 
 </details>
 
@@ -183,10 +205,10 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 ## 2. Roadmap
 
 ### Core & `ADJE/`
-- [x] Mode algebra (`Mode.lean`), mode-indexed formulas (`Formula.lean`), constructive `Multiset.replicate` splitting (`Split.lean`)
+- [x] Mode algebra (`Mode.lean`), `Multiset`-free formulas (`Formula.lean`), `Multiset` DoI API (`DoI.lean`), constructive `Multiset.replicate` splitting (`Split.lean`)
 - [x] `ADJE` sequent calculi (cut-free & with cut), `getList`, generalized `Weakening_antecedent` / `Contraction_antecedent`, `SubDerivation` WF ([ADJE/Basic.lean](ADJE/Basic.lean))
-- [x] Admissibility of Multicut — Theorem 3.1.1 ([ADJE/Multicut.lean](ADJE/Multicut.lean))
-- [x] Declaration of Independence preservation (`DoI_Preservation`), Cut Elimination, Identity Expansion (Theorem 3), and Subformula Property ([ADJE/Theorems.lean](ADJE/Theorems.lean))
+- [x] Admissibility of Multicut & single cut — Theorem 3.1.1, `Cut`, `Cut_Admissible` ([ADJE/Multicut.lean](ADJE/Multicut.lean))
+- [x] Main metatheorems split into parallel leaf modules: `DoI_Preservation` ([ADJE/DoI.lean](ADJE/DoI.lean)), `Cut_Elimination` ([ADJE/CutElim.lean](ADJE/CutElim.lean)), `adjunction` ([ADJE/Adjunction.lean](ADJE/Adjunction.lean)), `Identity_Expansion` ([ADJE/IdExp.lean](ADJE/IdExp.lean)), `Subformula_Property` ([ADJE/SFP.lean](ADJE/SFP.lean)), aggregated in [ADJE/Theorems.lean](ADJE/Theorems.lean)
 - [x] Namespace isolation (`namespace ADJE`) & dual notations (`⇒ᴱ`/`⇒`, `⊢ᴱ`/`⊢`, `≺ᴰᴱ`/`≺ᴰ`, `≺ᴱᶜᵘᵗ`/`≺ᶜᵘᵗ`)
 
 ### `ADJI/` (Implicit Structural Rules)
@@ -218,12 +240,12 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
    - Terminates on `(𝒜, ⟨Γ₁, 𝒜, 𝒟⟩, ⟨Δ, 𝒞, ℰ⟩)` under `≺ᶜᵘᵗ := Prod.Lex Formula.SubFormula (Prod.Lex SubDerivation SubDerivation)` — no `Derivation.size` / `Nat` measure; 1-step decreases are closed by the `cut_dec` tactic macro.
    - `principal` splits into `principal_one` (`n = 0`, `Δ = 𝒜 ::ₘ Γ₂`) and `principal_contraction` (`n + 2` copies); both case-split `ℰ` first and substitute `𝒜` from `h_cut`, so `cases 𝒟` prunes all mismatched right rules by dependent typing alone (no `OpKind` tag needed).
    - Every `Derivation` elimination in `Multicut.lean` uses `cases`/`case` rather than `match`, allowing shared preambles (`rw [cons_add]`, `replicate_eq_cons_of_ne`, `subst 𝒜`) to be hoisted via `all_goals` and cutting file-wide heartbeats in half.
-4. **Main metatheorems ([ADJE/Theorems.lean](ADJE/Theorems.lean)) & `theorem`/`lemma` convention**
-   - `Provable` (`⊢`) / `Provable'` (`⊢ᶜᵘᵗ`) enforce the paper's presupposition (`Γ ≥ₘ 𝒞.1 ∧ Nonempty (Γ ⇒ 𝒞)`), and `DoI_Preservation` proves bottom-up preservation across all subderivations (`≼ᴰ`), matching the paper's 3 bottom-up side conditions (`Imp_L`, `Down_R`, `Up_L`) without redundant top-down casts.
-   - `Cut_Elimination` keeps `[DecidableEq M]` (matching `cut_free` / `Multicut`) with `set_option linter.unusedDecidableInType false in` so the entire transformation pipeline stays directly `#eval`-computable without `Classical.decEq` or `Quot.out` (see [Section 4](#4-constructivity-and-axiom-audit)).
-   - `Identity_Expansion` constructs `atomic_id : (A : Formula m) → ({⟨m, A⟩} ⇒ ⟨m, A⟩)` and lifts it to derivations via `expand_id`, proving `(expand_id 𝒟).isAtomic_Id` without `[DecidableEq M]`.
-   - `Subformula_Property` reuses `Formula.SubFormula` (`≺ᶠ`) and `SubDerivation` (`≺ᴰ`) directly via `Relation.ReflTransGen` (`≼ᶠ`, `≼ᴰ`) — one-step preservation (`subDerivation_subFormula`) + 4-line induction, with no extra inductive predicates.
-   - Across `Adjoint/`, only the main results (`DoI_Preservation`, `Cut_Elimination`, `Identity_Expansion`, `Subformula_Property`) are declared `theorem`; all helper results are `lemma`.
+4. **Main metatheorems (`ADJE/{DoI,CutElim,Adjunction,IdExp,SFP}.lean` & [ADJE/Theorems.lean](ADJE/Theorems.lean)) & `theorem`/`lemma` convention**
+   - `Provable` (`⊢`) / `Provable'` (`⊢ᶜᵘᵗ`) enforce the paper's presupposition (`Γ ≥ₘ 𝒞.mode ∧ Nonempty (Γ ⇒ 𝒞)`), and `DoI_Preservation` ([ADJE/DoI.lean](ADJE/DoI.lean)) proves bottom-up preservation across all subderivations (`≼ᴰ`), matching the paper's 3 bottom-up side conditions (`Imp_L`, `Down_R`, `Up_L`) without redundant top-down casts.
+   - `Cut` and `Cut_Admissible` live in [ADJE/Multicut.lean](ADJE/Multicut.lean) so leaf theorem files ([ADJE/CutElim.lean](ADJE/CutElim.lean), [ADJE/Adjunction.lean](ADJE/Adjunction.lean), etc.) remain strictly parallel without importing each other. `Cut` / `cut_free` / `Multicut` take `[DecidableEq M]` to stay `#eval`-computable, while the `Prop`-valued theorems `Cut_Elimination` and `Cut_Admissible` drop `[DecidableEq M]` and use `classical` internally so they apply to any `Preorder M` (see [Section 4](#4-constructivity-and-axiom-audit)).
+   - `Identity_Expansion` ([ADJE/IdExp.lean](ADJE/IdExp.lean)) constructs `atomic_id : (A : Formula m) → ({⟨m, A⟩} ⇒ ⟨m, A⟩)` and lifts it to derivations via `expand_id`, proving `(expand_id 𝒟).isAtomic_Id` without `[DecidableEq M]`.
+   - `Subformula_Property` ([ADJE/SFP.lean](ADJE/SFP.lean)) reuses `Formula.SubFormula` (`≺ᶠ`) and `SubDerivation` (`≺ᴰ`) directly via `Relation.ReflTransGen` (`≼ᶠ`, `≼ᴰ`) — one-step preservation (`subDerivation_subFormula`) + 4-line induction, with no extra inductive predicates.
+   - Across `Adjoint/`, only the main results (`DoI_Preservation`, `Cut_Admissible`, `Cut_Elimination`, `adjunction`, `Identity_Expansion`, `Subformula_Property`) are declared `theorem`; all helper results are `lemma`.
 5. **Multi-calculus namespace, dual notations & future polarity isolation**
    - Each calculus lives in its own namespace (`namespace ADJE`, `namespace ADJI`, `namespace ADJF`) with global system-indexed notations (`⇒ᴱ`, `⊢ᴱ`, `≺ᴰᴱ`, `≺ᴱᶜᵘᵗ`) declared before `scoped` short notations (`⇒`, `⊢`, `≺ᴰ`, `≺ᶜᵘᵗ`), giving clean InfoView printing inside a calculus and zero collisions in cross-calculus proofs.
    - Planned `ADJF/` polarity will be defined as a function `Formula.polarity` inside `ADJF/` rather than changing `Formula.lean`, keeping `Formula` shared across all calculi with zero translation overhead.
@@ -232,7 +254,7 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 
 ## 4. Constructivity and Axiom Audit
 
-> **Kernel axioms vs. computational procedures**: `#print axioms` reports `[propext, Classical.choice, Quot.sound]` at the kernel proof-term level, **not** in the proof-transforming procedures themselves. Every `Type`-level algorithm (`Multicut`, `Cut`, `cut_free`, `atomic_id`, `expand_id`, `splitReplicate`, `Derivation.getList`, `Weakening_antecedent`, `Contraction_antecedent`) is **100% computable** — zero `noncomputable`, zero `Classical.choose` / `Quot.out`, zero `sorry`, zero `grind` / `by classical` in project code — and executes directly under `#eval` ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean)).
+> **Kernel axioms vs. computational procedures**: `#print axioms` reports `[propext, Classical.choice, Quot.sound]` at the kernel proof-term level, **not** in the proof-transforming procedures themselves. Every `Type`-level algorithm (`Multicut`, `Cut`, `cut_free`, `atomic_id`, `expand_id`, `splitReplicate`, `Derivation.getList`, `Weakening_antecedent`, `Contraction_antecedent`) is **100% computable** — zero `noncomputable`, zero `Classical.choose` / `Quot.out`, zero `sorry`, zero `grind` in project code — and executes directly under `#eval` ([Embeddings/ILL_example.lean](Embeddings/ILL_example.lean)). Only the erased `Prop`-level wrappers `Cut_Elimination` and `Cut_Admissible` use `classical` (`Classical.decEq M`) so they apply to any `Preorder M` without requiring `[DecidableEq M]`.
 
 ### Exhaustive Boundary Audit ([Benchmark/CheckAxioms.lean](Benchmark/CheckAxioms.lean))
 
@@ -241,9 +263,9 @@ All cases in [ADJE/Multicut.lean](ADJE/Multicut.lean) are proved with zero `sorr
 | Theorem | Boundary count | External sources & representative chains |
 |---|---:|---|
 | `DoI_Preservation`, `Identity_Expansion`, `Subformula_Property` | **2** | `Finset.instPartialOrder`, `Finset.instSetLike` (via `HasSigma`)<br>`→ Multiset.Nodup.ext → List.perm_ext_iff_of_nodup → Classical.propDecidable` |
-| `Cut_Elimination` | **14** | • **Finset (2)**: `Finset.instPartialOrder`, `Finset.instSetLike`<br>• **Multiset `erase`/`sub` (7)**: `Multiset.erase`, `Multiset.instSub`, `sub_add_cancel`, … (`→ List.Perm.erase → List.erase_eq_eraseP → Classical.propDecidable`)<br>• **Multiset algebra/ext (4)**: `instAddCancelCommMonoid` (`→ add_right_inj`), `Multiset.ext` (`→ Nat.right_eq_add`), `singleton_eq_cons_iff`, `eq_zero_of_subset_zero`<br>• **`omega` (1)**: `Classical.byContradiction` in `ADJE.mu_more_than_two` / `ADJE.mu_of_ge_one` |
+| `Cut_Elimination`, `Cut_Admissible` | **14 + 1** | • **From `cut_free` / `Multicut` (14)**:<br>&nbsp;&nbsp;– **Finset (2)**: `Finset.instPartialOrder`, `Finset.instSetLike`<br>&nbsp;&nbsp;– **Multiset `erase`/`sub` (7)**: `Multiset.erase`, `Multiset.instSub`, `sub_add_cancel`, … (`→ List.Perm.erase → List.erase_eq_eraseP → Classical.propDecidable`)<br>&nbsp;&nbsp;– **Multiset algebra/ext (4)**: `instAddCancelCommMonoid` (`→ add_right_inj`), `Multiset.ext` (`→ Nat.right_eq_add`), `singleton_eq_cons_iff`, `eq_zero_of_subset_zero`<br>&nbsp;&nbsp;– **`omega` (1)**: `Classical.byContradiction` in `ADJE.mu_more_than_two` / `ADJE.mu_of_ge_one`<br>• **From `Prop`-level wrapper (+1)**: `Classical.propDecidable` via `classical` inside `Cut_Elimination` / `Cut_Admissible` (not used by `Cut`, `cut_free`, or `Multicut` themselves) |
 
-In short: `Classical.choice` enters exclusively through erased `Prop`-level proofs inside Lean Core / Mathlib (`Finset`, `Multiset`, `omega`), never through any computational step of the cut-elimination or identity-expansion procedures.
+In short: `Classical.choice` enters exclusively through erased `Prop`-level proofs (Lean Core / Mathlib `Finset`, `Multiset`, `omega`, and the `Prop`-only `classical` in `Cut_Elimination`/`Cut_Admissible`), never through any computational step of the cut-elimination or identity-expansion procedures.
 
 ---
 
@@ -294,8 +316,8 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 <summary><strong>Click to expand</strong> (<code>Allow</code> / <code>Multiset</code> &amp; <code>Quot</code> / <code>Multicut</code> &amp; <code>cases</code>)</summary>
 
 ### `Allow` & Syntax
-- **Early `Allow` synthesis (`outParam`)**: Pass `(m := L)` explicitly when explicit args appear before `m` is unified (`Tensor_R`, `Imp_L`, `Zero_L`, `Top_R`). When multiple `Allow` hypotheses are in scope, pass named instances (e.g., `.Zero (zero := zero)`).
-- **Side-condition order & eager `le_rfl` unification**: Passing polymorphic `le_rfl` before derivation arguments eagerly unifies `?l := ?𝒞.1` or `?𝒜 := ?𝒞` (e.g., `apply Up_L le_rfl` fails — use `apply Up_L` then `exact le_rfl`). Placing main derivations before side conditions (as in `ADJE.Cut 𝒟 ℰ h_doi h_mk`, and planned for `ADJI/`) eliminates this issue.
+- **`Allow` & `derive_allow` ([Mode.lean](Mode.lean))**: `Allow` omits `outParam` so multiple `Allow` hypotheses don't shadow each other; for concrete inductive modes, place `derive_allow <ModeType>` right after `HasOperator` (see [Embeddings/ILL.lean](Embeddings/ILL.lean)). Pass `(m := L)` explicitly when an explicit arg appears before `m` is unified (`Tensor_R`, `Imp_L`, `Zero_L`, `Top_R`).
+- **Side-condition order & eager `le_rfl` unification**: Passing polymorphic `le_rfl` before derivation arguments eagerly unifies `?l := ?𝒞.mode` or `?𝒜 := ?𝒞` (e.g., `apply Up_L le_rfl` fails — use `apply Up_L` then `exact le_rfl`). Placing main derivations before side conditions (as in `ADJE.Cut 𝒟 ℰ h_doi h_mk`, and planned for `ADJI/`) eliminates this issue.
 - **`Allow` inside `match` patterns**: Bind as a named wildcard or variable: `| .Plus_L (plus := _) ... =>` (or `(plus := h)` when passing it to the RHS, as in `cut_with`/`cut_free`).
 - **`Top` / `Zero` dot notation**: Collides with typeclasses `Top`/`Zero`; write `Formula.With .Top pL` / `Formula.Plus Zero pL`.
 - **Dual system notations (`namespace ADJE`)**: Explicit-system notations (`⇒ᴱ`, `⇒ᴱᶜᵘᵗ`, `⊢ᴱ`, `⊢ᴱᶜᵘᵗ`, `≺ᴰᴱ`, `≼ᴰᴱ`, `≺ᴱᶜᵘᵗ`) are global for cross-system proofs, while short notations (`⇒`, `⇒ᶜᵘᵗ`, `⊢`, `⊢ᶜᵘᵗ`, `≺ᴰ`, `≼ᴰ`, `≺ᶜᵘᵗ`) are `scoped` inside `ADJE` (`open scoped ADJE` or `open ADJE`).
@@ -308,12 +330,12 @@ Toggle individual benchmarks in `Benchmark/*.lean` by switching `#bench` ↔ `#s
 - **Matching on `ℰ` over `Multiset.replicate`**: Decoupling `(hΔ : Δ = replicate n 𝒜 + Γ₂)` from `(ℰ : Δ ⇒ 𝒞)` avoids `Quot` dependent-elimination failures, `generalize`, and `▸` casts.
 
 ### `Multicut`, `CutIH` & `cases`
-- **`dsimp only` after `subst 𝒜` in `principal`**: Run `dsimp only at h_doi h_mk ...` so `⟨m, A.Imp B⟩.1` reduces to `m`; otherwise calling `ih` with `h_mk` eagerly unifies `?φ` with `⟨m, A.Imp B⟩` instead of subformulas `A`/`B`.
+- **`dsimp only` after `subst 𝒜` in `principal`**: Run `dsimp only at h_doi h_mk ...` so `⟨m, A.Imp B⟩.mode` reduces to `m`; otherwise calling `ih` with `h_mk` eagerly unifies `?φ` with `⟨m, A.Imp B⟩` instead of subformulas `A`/`B`.
 - **`case` binder alignment & `subst Γ₂`**: `case tag x₁ ... xₖ` renames the last `k` inaccessible variables. When hoisting `subst` into `all_goals` before `case` (as in `principal_one`), use `subst Γ₂` rather than `subst hΔ` so `Δ'` (`Γ✝`) is preserved and `case` binder positions stay aligned.
-- **`grind` on `MDoI` (`≥ₘ`)**: `h_doi : ⟨l, α.Plus β⟩ ::ₘ Γ₁' ≥ₘ 𝒜.1` is universally quantified over elements, so `grind` needs `have : l ≥ 𝒜.1 := h_doi _ (mem_cons_self ..)` when the goal only mentions `l` or a different formula `⟨l, α⟩`.
+- **`DoI` (`≥ₘ`) algebraic lemmas ([DoI.lean](DoI.lean))**: Using `DoI.head`, `DoI.of_cons`, `DoI.cons`, `DoI.add`, `DoI.trans` etc. directly replaces `grind` across `Multicut.lean` with zero `Classical.byContradiction` overhead and faster elaboration.
 - **Inferring `n'` in `CutIH` / `iff_two`**: Pass `have h_mu' : n + 1 ∈ μ m := ...` upfront and specify `(n := n + 2)` in `iff_two (n := n + 2) (by omega) m`.
-- **Generalizing endpoints before `ReflTransGen` induction**: Use `suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ → ... from this ...` so `induction` runs on free variables `d₁, d₂` rather than concrete `Sigma.mk` terms (`DoI_Preservation`, `Subformula_Property`).
-- **Eager unification on `.1` & casts (`▸`)**: Extract `have hm := h_doi _ (mem_cons_self _ _); exact hm` when the goal contains an unreduced `⟨m, A.Plus B⟩.1`, and use `refine (isAtomic_Id_cast _ _).mpr ?_` (default transparency) instead of `rw`/`simp` (reducible transparency) across `▸` casts between `{x}` and `x ::ₘ 0`.
+- **Generalizing endpoints before `ReflTransGen` induction**: Use `suffices ∀ {d₁ d₂ : MDerivation M}, d₁ ≼ᴰ d₂ → ... from this ...` so `induction` runs on free variables `d₁, d₂` rather than concrete `⟨Γ, 𝒞, 𝒟⟩` terms (`DoI_Preservation`, `Subformula_Property`).
+- **Eager unification on `.mode` & casts (`▸`)**: Extract `have hm := h_doi _ (mem_cons_self _ _); exact hm` when the goal contains an unreduced `⟨m, A.Plus B⟩.mode`, and use `refine (isAtomic_Id_cast _ _).mpr ?_` (default transparency) instead of `rw`/`simp` (reducible transparency) across `▸` casts between `{x}` and `x ::ₘ 0`.
 
 </details>
 

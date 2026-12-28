@@ -1,4 +1,4 @@
-import Mathlib.Data.Multiset.AddSub
+import Mathlib.Logic.Relation
 import MathProject.ProofTheory.Adjoint.Mode
 
 /-!
@@ -8,16 +8,16 @@ import MathProject.ProofTheory.Adjoint.Mode
 /- Formula for ADJ -/
 variable {M : Type} [Preorder M] [HasOperator M] in
 inductive Formula : M → Type where
-  | Atom   {m : M} [atom : Allow (𝒪 m).atom]     : String → Formula m
-  | Imp    {m : M} [imp : Allow (𝒪 m).imp]       : Formula m → Formula m → Formula m
+  | Atom {m : M} [atom : Allow (𝒪 m).atom] : String → Formula m
+  | Imp {m : M} [imp : Allow (𝒪 m).imp] : Formula m → Formula m → Formula m
   | Tensor {m : M} [tensor : Allow (𝒪 m).tensor] : Formula m → Formula m → Formula m
-  | One    {m : M} [one : Allow (𝒪 m).one]       : Formula m
-  | Plus   {m : M} [plus : Allow (𝒪 m).plus]     : Formula m → Formula m → Formula m
-  | Zero   {m : M} [zero : Allow (𝒪 m).zero]     : Formula m
-  | With   {m : M} [with_ : Allow (𝒪 m).with_]   : Formula m → Formula m → Formula m
-  | Top    {m : M} [top : Allow (𝒪 m).top]       : Formula m
-  | Up     {k m : M} [up : Allow (𝒪 m).up]       : k ≤ m → Formula k → Formula m
-  | Down   {l m : M} [down : Allow (𝒪 m).down]   : m ≤ l → Formula l → Formula m
+  | One {m : M} [one : Allow (𝒪 m).one] : Formula m
+  | Plus {m : M} [plus : Allow (𝒪 m).plus] : Formula m → Formula m → Formula m
+  | Zero {m : M} [zero : Allow (𝒪 m).zero] : Formula m
+  | With {m : M} [with_ : Allow (𝒪 m).with_] : Formula m → Formula m → Formula m
+  | Top {m : M} [top : Allow (𝒪 m).top] : Formula m
+  | Down {m' m : M} [down : Allow (𝒪 m).down] : m ≤ m' → Formula m' → Formula m
+  | Up {m m'' : M} [up : Allow (𝒪 m).up] : m'' ≤ m → Formula m'' → Formula m
 
 /- tuple Formula and Mode -/
 @[pp_using_anonymous_constructor]
@@ -26,13 +26,12 @@ structure MFormula (M : Type) [Preorder M] [HasOperator M] where
   formula : Formula mode
 
 namespace Formula
-open List Multiset Formula
 
 variable {M : Type} [Preorder M] [HasOperator M]
 
 def getMode {m : M} : Formula m → M
-  | Up (k := k) _ _ => k
-  | Down (l := l) _ _ => l
+  | Down (m' := m') _ _ => m'
+  | Up (m'' := m'') _ _ => m''
   | _ => m
 
 private def decPair {P Q R : Prop} (dP : Decidable P) (dQ : Decidable Q)
@@ -144,8 +143,8 @@ instance {m : M} : ToString (Formula m) where
 
 instance [ToString M] : ToString (MFormula M) where
   toString
-  | ⟨m, .Up (k := k) (up := _) _ A⟩ => s!"↑ {Formula.toStringAux true A} : ({k}→{m})"
-  | ⟨m, .Down (l := l) (down := _) _ A⟩ => s!"↓ {Formula.toStringAux true A} : ({l}→{m})"
+  | ⟨m, .Down (m' := m') (down := _) _ A⟩ => s!"↓ {Formula.toStringAux true A} : ({m'}→{m})"
+  | ⟨m, .Up (m'' := m'') (up := _) _ A⟩ => s!"↑ {Formula.toStringAux true A} : ({m''}→{m})"
   | ⟨m, A⟩ => s!"{Formula.toString A} : {m}"
 
 -- /- encapsulation of mode -/
@@ -154,59 +153,6 @@ instance [ToString M] : ToString (MFormula M) where
 -- theorem mode_eq {m : M} (A : Formula m) : (hideMode A).1 = getMode A := by
 --   rw[hideMode]
 --   sorry
-
-/-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k`. -/
-abbrev MDoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
-  ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k
-
-infix:50 " ≥ₘ " => MDoI
-
-namespace MDoI
-
-variable {m k : M} {φ : MFormula M} {Γ Γ₁ Γ₂ : Multiset (MFormula M)}
-
-lemma zero : (0 : Multiset (MFormula M)) ≥ₘ m :=
-  fun x hx => absurd hx (Multiset.notMem_zero x)
-
-lemma singleton (hφ : φ.mode ≥ m) : ({φ} : Multiset (MFormula M)) ≥ₘ m := by
-  intro x hx
-  rw [Multiset.mem_singleton.mp hx]
-  exact hφ
-
-lemma head (h : (φ ::ₘ Γ) ≥ₘ m) : φ.mode ≥ m :=
-  h φ (Multiset.mem_cons_self φ Γ)
-
-lemma of_cons (h : (φ ::ₘ Γ) ≥ₘ m) : Γ ≥ₘ m :=
-  fun x hx => h x (Multiset.mem_cons_of_mem hx)
-
-lemma cons (hφ : φ.mode ≥ m) (hΓ : Γ ≥ₘ m) : (φ ::ₘ Γ) ≥ₘ m := by
-  intro x hx
-  rcases Multiset.mem_cons.mp hx with rfl | hx
-  · exact hφ
-  · exact hΓ x hx
-
-lemma cons_iff : (φ ::ₘ Γ) ≥ₘ m ↔ φ.mode ≥ m ∧ Γ ≥ₘ m :=
-  ⟨fun h => ⟨h.head, h.of_cons⟩, fun ⟨hφ, hΓ⟩ => cons hφ hΓ⟩
-
-lemma of_add_left (h : (Γ₁ + Γ₂) ≥ₘ m) : Γ₁ ≥ₘ m :=
-  fun x hx => h x (Multiset.mem_add.mpr (Or.inl hx))
-
-lemma of_add_right (h : (Γ₁ + Γ₂) ≥ₘ m) : Γ₂ ≥ₘ m :=
-  fun x hx => h x (Multiset.mem_add.mpr (Or.inr hx))
-
-lemma add (h₁ : Γ₁ ≥ₘ m) (h₂ : Γ₂ ≥ₘ m) : (Γ₁ + Γ₂) ≥ₘ m := by
-  intro x hx
-  rcases Multiset.mem_add.mp hx with hx | hx
-  · exact h₁ x hx
-  · exact h₂ x hx
-
-lemma add_iff : (Γ₁ + Γ₂) ≥ₘ m ↔ Γ₁ ≥ₘ m ∧ Γ₂ ≥ₘ m :=
-  ⟨fun h => ⟨h.of_add_left, h.of_add_right⟩, fun ⟨h₁, h₂⟩ => h₁.add h₂⟩
-
-lemma mono (h : Γ ≥ₘ m) (hmk : m ≥ k) : Γ ≥ₘ k :=
-  fun x hx => le_trans hmk (h x hx)
-
-end MDoI
 
 lemma Imp_eq {m : M} [Allow (𝒪 m).imp] {A B : Formula m} {C D : Formula m} :
   A.Imp B = C.Imp D ↔ A = C ∧ B = D := by
@@ -245,18 +191,23 @@ lemma With_eq {m : M} [Allow (𝒪 m).with_] {A B : Formula m} {C D : Formula m}
     rw[hA, hB]
 
 inductive SubFormula {M : Type} [Preorder M] [HasOperator M] : MFormula M → MFormula M → Prop where
-| imp_left     {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Imp A B⟩
-| imp_right    {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Imp A B⟩
-| tensor_left  {m : M} [Allow (𝒪 m).tensor] (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Tensor A B⟩
+| imp_left {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Imp A B⟩
+| imp_right {m : M} [Allow (𝒪 m).imp]    (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Imp A B⟩
+| tensor_left {m : M} [Allow (𝒪 m).tensor] (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Tensor A B⟩
 | tensor_right {m : M} [Allow (𝒪 m).tensor] (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Tensor A B⟩
-| plus_left    {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Plus A B⟩
-| plus_right   {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Plus A B⟩
-| with_left    {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .With A B⟩
-| with_right   {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .With A B⟩
-| up   {k m : M} [Allow (𝒪 m).up]   (h : k ≤ m) (A : Formula k) : SubFormula ⟨k, A⟩ ⟨m, .Up h A⟩
-| down {m l : M} [Allow (𝒪 m).down] (h : m ≤ l) (A : Formula l) : SubFormula ⟨l, A⟩ ⟨m, .Down h A⟩
+| plus_left {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .Plus A B⟩
+| plus_right {m : M} [Allow (𝒪 m).plus]   (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .Plus A B⟩
+| with_left {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, A⟩ ⟨m, .With A B⟩
+| with_right {m : M} [Allow (𝒪 m).with_]  (A B : Formula m) : SubFormula ⟨m, B⟩ ⟨m, .With A B⟩
+| down {m' m : M} [Allow (𝒪 m).down] (h : m ≤ m') (A : Formula m') :
+  SubFormula ⟨m', A⟩ ⟨m, .Down h A⟩
+| up {m m'' : M} [Allow (𝒪 m).up]  (h : m'' ≤ m) (A : Formula m'') :
+  SubFormula ⟨m'', A⟩ ⟨m, .Up h A⟩
 
 infix:50 " ≺ᶠ " => SubFormula
+
+/-- Reflexive-transitive closure of `SubFormula` (`φ` is a subformula of `ψ`, possibly equal). -/
+infix:50 " ≼ᶠ " => Relation.ReflTransGen SubFormula
 
 /-- Every formula is accessible under `SubFormula`. -/
 lemma acc_subFormula {m : M} (φ : Formula m) :

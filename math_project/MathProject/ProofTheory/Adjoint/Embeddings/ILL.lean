@@ -65,6 +65,8 @@ instance : HasOperator ILLMode where
     }
   | .U => { up := true }
 
+derive_allow ILLMode
+
 instance : ToString ILLMode where
   toString
   | .L => "L"
