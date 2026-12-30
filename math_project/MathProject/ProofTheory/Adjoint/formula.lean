@@ -227,9 +227,4 @@ instance instWFSubFormula : WellFoundedRelation (MFormula M) where
   rel := SubFormula
   wf := wf_subFormula
 
-@[simp]
-def isAtomic {m : M} : Formula m → Prop
-  | .Atom (atom := _) _ => True
-  | _ => False
-
 end Formula

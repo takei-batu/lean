@@ -200,7 +200,7 @@ private def ex_cut_shift :
 
 /-- Cut-free provability via `Cut_Elimination`: `p ⊢ q ⊕ p`. -/
 example : ({⟨L, pL⟩} : Multiset (MFormula ILLMode)) ⊢ ⟨L, qL.Plus pL⟩ :=
-  Cut_Elimination.mpr ⟨by intro x _; cases x.mode <;> trivial, ⟨ex_cut_plus⟩⟩
+  Cut_Elimination.mpr ⟨ex_cut_plus, by intro x _; cases x.mode <;> trivial⟩
 
 end CutTest
 

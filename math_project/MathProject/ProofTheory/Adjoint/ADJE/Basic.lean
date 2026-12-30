@@ -177,29 +177,6 @@ def Contraction_antecedent [DecidableEq M] {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂
   rw [← h_eq] at ℰ ⊢
   exact Contraction' 𝒟.getList h ℰ
 
-/-- Every `Identity` rule in `𝒟` is applied only to an atomic proposition. -/
-@[simp]
-def isAtomic_Id {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} : (Γ ⇒ 𝒞) → Prop
-  | .Identity (𝒜 := 𝒜) => 𝒜.formula.isAtomic
-  | .Zero_L (zero := _) _
-  | .Top_R (top := _) _
-  | .One_R (one := _)
-    => True
-  | .Weakening _ 𝒟 | .Contraction _ 𝒟
-  | .Plus_R_1 (plus := _) 𝒟 | .Plus_R_2 (plus := _) 𝒟
-  | .With_L_1 (with_ := _) 𝒟 | .With_L_2 (with_ := _) 𝒟
-  | .Tensor_L (tensor := _) 𝒟
-  | .One_L (one := _) 𝒟
-  | .Imp_R (imp := _) 𝒟
-  | .Down_L (down := _) 𝒟 | .Down_R (down := _) _ 𝒟
-  | .Up_L (up := _) _ 𝒟 | .Up_R (up := _) 𝒟
-    => 𝒟.isAtomic_Id
-  | .Plus_L (plus := _) 𝒟₁ 𝒟₂
-  | .With_R (with_ := _) 𝒟₁ 𝒟₂
-  | .Tensor_R (tensor := _) _ _ 𝒟₁ 𝒟₂
-  | .Imp_L (imp := _) _ _ _ 𝒟₁ 𝒟₂
-    => 𝒟₁.isAtomic_Id ∧ 𝒟₂.isAtomic_Id
-
 end Derivation
 
 inductive SubDerivation : MDerivation M → MDerivation M → Prop where
@@ -412,18 +389,18 @@ Multiset (MFormula M) → MFormula M → Type where
 infix:45 " ⇒ᴱᶜᵘᵗ " => Derivation'
 scoped infix:45 " ⇒ᶜᵘᵗ " => Derivation'
 
-/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.mode`)
-together with a cut-free derivation `Γ ⇒ 𝒞`. -/
+/-- Provability in cut-free ADJE (`Γ ⊢ 𝒞`): existence of a cut-free derivation `Γ ⇒ 𝒞`
+satisfying Declaration of Independence (`Γ ≥ₘ 𝒞.mode`). -/
 def Provable (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Γ ≥ₘ 𝒞.mode ∧ Nonempty (Γ ⇒ 𝒞)
+  ∃ _ : Γ ⇒ 𝒞, Γ ≥ₘ 𝒞.mode
 
 infix:45 " ⊢ᴱ " => Provable
 scoped infix:45 " ⊢ " => Provable
 
-/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`): Declaration of Independence (`Γ ≥ₘ 𝒞.mode`)
-together with a derivation `Γ ⇒ᶜᵘᵗ 𝒞`. -/
+/-- Provability in ADJE with cut (`Γ ⊢ᶜᵘᵗ 𝒞`): existence of a derivation `Γ ⇒ᶜᵘᵗ 𝒞`
+satisfying Declaration of Independence (`Γ ≥ₘ 𝒞.mode`). -/
 def Provable' (Γ : Multiset (MFormula M)) (𝒞 : MFormula M) : Prop :=
-  Γ ≥ₘ 𝒞.mode ∧ Nonempty (Γ ⇒ᶜᵘᵗ 𝒞)
+  ∃ _ : Γ ⇒ᶜᵘᵗ 𝒞, Γ ≥ₘ 𝒞.mode
 
 infix:45 " ⊢ᴱᶜᵘᵗ " => Provable'
 scoped infix:45 " ⊢ᶜᵘᵗ " => Provable'

@@ -77,9 +77,9 @@ def cut_free [DecidableEq M] {Γ : Multiset (MFormula M)} {𝒞 : MFormula M} :
 /-- Cut Elimination for ADJE (`Γ ⊢ 𝒞 ↔ Γ ⊢ᶜᵘᵗ 𝒞`) -/
 theorem Cut_Elimination : (Γ ⊢ 𝒞) ↔ (Γ ⊢ᶜᵘᵗ 𝒞) := by
   constructor
-  · intro ⟨h_doi, ⟨𝒟⟩⟩
-    exact ⟨h_doi, ⟨cut_with 𝒟⟩⟩
-  · intro ⟨h_doi, ⟨𝒟⟩⟩ ; classical
-    exact ⟨h_doi, ⟨cut_free 𝒟⟩⟩
+  · intro ⟨𝒟, h_doi⟩
+    exact ⟨cut_with 𝒟, h_doi⟩
+  · intro ⟨𝒟, h_doi⟩ ; classical
+    exact ⟨cut_free 𝒟, h_doi⟩
 
 end ADJE

@@ -576,17 +576,12 @@ theorem Cut_Admissible
   {𝒜 𝒞 : MFormula M} {Γ₁ Γ₂ : Multiset (MFormula M)}
   (h₁ : Γ₁ ⊢ 𝒜) (h₂ : (𝒜 ::ₘ Γ₂) ⊢ 𝒞) :
   Γ₁ + Γ₂ ⊢ 𝒞 := by
-  obtain ⟨h₁_doi, ⟨𝒟⟩⟩ := h₁
-  obtain ⟨h₂_doi, ⟨ℰ⟩⟩ := h₂
+  obtain ⟨𝒟, h₁_doi⟩ := h₁
+  obtain ⟨ℰ, h₂_doi⟩ := h₂
   obtain ⟨h₃, h₄⟩ := DoI.cons_iff.mp h₂_doi
-  have : Γ₁ ≥ₘ 𝒞.mode := h₁_doi.trans h₃
-  have : Γ₁ + Γ₂ ≥ₘ 𝒞.mode := by
-    rw [DoI.add_iff]; constructor <;> assumption
-  have : Γ₁ + Γ₂ ⇒ 𝒞 := by
+  have h_cut : Γ₁ + Γ₂ ⇒ 𝒞 := by
     classical
     exact Cut 𝒟 ℰ h₁_doi h₃
-  constructor
-  · assumption
-  · use this
+  exact ⟨h_cut, (h₁_doi.trans h₃).add h₄⟩
 
 end ADJE

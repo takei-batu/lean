@@ -13,7 +13,7 @@ open scoped Multiset
 variable {M : Type} [Preorder M] [HasOperator M]
 
 /-- Declaration of independence on `Multiset`: `Γ ≥ₘ k ↔ ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k`. -/
-abbrev DoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
+def DoI (Γ : Multiset (MFormula M)) (k : M) : Prop :=
   ∀ 𝒜 ∈ Γ, 𝒜.mode ≥ k
 
 infix:50 " ≥ₘ " => DoI
@@ -22,6 +22,7 @@ namespace DoI
 
 variable {m k : M} {φ : MFormula M} {Γ Γ₁ Γ₂ : Multiset (MFormula M)}
 
+@[simp]
 lemma zero : (0 : Multiset (MFormula M)) ≥ₘ m :=
   fun x hx => absurd hx (Multiset.notMem_zero x)
 
@@ -33,6 +34,7 @@ lemma singleton (hφ : φ.mode ≥ m) : ({φ} : Multiset (MFormula M)) ≥ₘ m 
   rw [Multiset.mem_singleton.mp hx]
   exact hφ
 
+@[simp]
 lemma singleton_iff : ({φ} : Multiset (MFormula M)) ≥ₘ m ↔ φ.mode ≥ m :=
   ⟨of_singleton, singleton⟩
 
@@ -48,6 +50,7 @@ lemma cons (hφ : φ.mode ≥ m) (hΓ : Γ ≥ₘ m) : (φ ::ₘ Γ) ≥ₘ m :=
   · exact hφ
   · exact hΓ x hx
 
+@[simp]
 lemma cons_iff : (φ ::ₘ Γ) ≥ₘ m ↔ φ.mode ≥ m ∧ Γ ≥ₘ m :=
   ⟨fun h => ⟨h.head, h.of_cons⟩, fun ⟨hφ, hΓ⟩ => cons hφ hΓ⟩
 
@@ -63,6 +66,7 @@ lemma add (h₁ : Γ₁ ≥ₘ m) (h₂ : Γ₂ ≥ₘ m) : (Γ₁ + Γ₂) ≥�
   · exact h₁ x hx
   · exact h₂ x hx
 
+@[simp]
 lemma add_iff : (Γ₁ + Γ₂) ≥ₘ m ↔ Γ₁ ≥ₘ m ∧ Γ₂ ≥ₘ m :=
   ⟨fun h => ⟨h.of_add_left, h.of_add_right⟩, fun ⟨h₁, h₂⟩ => h₁.add h₂⟩
 
